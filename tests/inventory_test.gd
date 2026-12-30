@@ -1,0 +1,219 @@
+# Run: godot --headless --path . --script res://tests/inventory_test.gd
+# Uses its own folder, so it never touches real worlds.
+extends SceneTree
+
+const Worlds := preload("res://menu/worlds.gd")
+const Inventory := preload("res://inventory/inventory.gd")
+
+var folder := "user://test_inventory_worlds" + str(OS.get_process_id())
+var file := folder + "/a.json"
+var failed := 0
+
+
+func _initialize() -> void:
+	_test_rules()
+	await _test_game()
+	DirAccess.remove_absolute(file)
+	DirAccess.remove_absolute(folder)
+	print("failed: ", failed)
+	quit(failed)
+
+
+func _test_rules() -> void:
+	var bag := Inventory.new()
+	for i in Inventory.STACK + 1:
+		bag.add("flax")
+	_check("a full stack starts a new one", bag.slots[0] == ["flax", 20] and bag.slots[1] == ["flax", 1])
+	for item in ["rye", "flint", "stone", "quartz", "sulfur", "obsidian"]:
+		bag.add(item)
+	_check("full: no room for something new", not bag.add("blueberry") and bag.count("blueberry") == 0)
+	_check("full: still room on a started stack", bag.add("flax") and bag.count("flax") == 22)
+
+	bag.upgrade()
+	_check("upgrade takes its price and adds slots", bag.level == 1 and bag.slots.size() == 16 and bag.count("flax") == 17 and bag.count("rye") == 1)
+	_check("too few flint: no upgrade", not bag.can_upgrade())
+	bag.upgrade()
+	_check("and nothing is taken", bag.level == 1 and bag.count("flax") == 17)
+	for i in 40:
+		bag.add("flax")
+		bag.add("flint")
+		bag.add("stone")
+	bag.upgrade()
+	bag.upgrade()
+	_check("highest level", bag.level == 3 and bag.slots.size() == 32 and bag.upgrade_cost().is_empty() and not bag.can_upgrade())
+
+	var order := Inventory.new()
+	order.add("flax", 25)
+	order.add("rye")
+	order.move(2, 5)
+	order.move(0, 5)
+	_check("moving to a free slot and changing places", order.slots[0] == ["rye", 1] and order.slots[5] == ["flax", 20] and order.slots[2] == null)
+	order.move(5, 1)
+	_check("moving onto the same item fills it up", order.slots[1] == ["flax", 20] and order.slots[5] == ["flax", 5])
+
+	var maker := Inventory.new()
+	maker.add("flint", 2)
+	maker.add("wood")
+	_check("missing flax: nothing made or taken", not maker.craft("flint knife") and maker.count("flint") == 2 and maker.count("wood") == 1)
+	maker.add("flax")
+	_check("crafting takes the ingredients and gives the tool", maker.craft("flint knife") and maker.slots.count(null) == 7 and maker.count("flint knife") == 1)
+	maker.add("flint knife")
+	_check("tools do not stack", maker.slots.count(null) == 6)
+	maker.add("stone", 20)
+	maker.add("wood", 20)
+	maker.add("flax", 20)
+	for i in 3:
+		maker.add("stone hammer")
+	var full := maker.slots.duplicate(true)
+	_check("no room: nothing is taken", not maker.craft("stone hammer") and maker.slots == full)
+	for item in Inventory.RECIPES:
+		_check(item + " can be made from known items", Inventory.ITEMS.has(item) and Inventory.RECIPES[item].keys().all(func(part): return Inventory.ITEMS.has(part)))
+
+	var copy := Inventory.new()
+	copy.load_data(JSON.parse_string(JSON.stringify(bag.to_data())))
+	_check("same after saving and loading", copy.level == 3 and copy.slots == bag.slots)
+	var odd := Inventory.new()
+	odd.load_data(JSON.parse_string('{"level":99,"slots":[["nonsense",3],["flax",-1],["flax",500],"x",[1,2],null]}'))
+	_check("odd files are made safe", odd.level == 3 and odd.slots.size() == 32 and odd.slots[2] == ["flax", 20] and odd.count("flax") == 20)
+
+
+func _test_game() -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	var out := FileAccess.open(file, FileAccess.WRITE)
+	out.store_string('{"name":"A","seed":1}')
+	out.close()
+	await _play()
+	var world: Node2D = current_scene.terrain
+	var item := _find(world, true)
+	world.remove(item)
+
+	var screen: Control = current_scene.inventory_screen.screen
+	await _press("inventory")
+	_check("E opens the inventory", screen.visible and not current_scene.inventory_screen.hotbar.visible and current_scene.inventory_screen.grid.get_child_count() == 8)
+	for i in 5:
+		current_scene.inventory.add("flax")
+	current_scene.inventory_screen.upgrade_button.pressed.emit()
+	await _frames(2)
+	_check("the button upgrades it", current_scene.inventory_screen.grid.get_child_count() == 16)
+	await _press("ui_cancel")
+	_check("Esc closes it without pausing", not screen.visible and not paused)
+	await _press("ui_cancel")
+	_check("Esc then pauses", paused)
+	await _press("inventory")
+	_check("no inventory while paused", not screen.visible)
+	paused = false
+
+	current_scene.player.position += Vector2(3, 0)
+	var spot: Vector2 = current_scene.player.position
+	_check("autosave is running", not current_scene.autosave.is_stopped() and current_scene.autosave.wait_time == 30.0)
+	current_scene.autosave.start(0.1)
+	await create_timer(0.3).timeout
+	current_scene.autosave.stop()
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	_check("autosave keeps position, items and broken things", is_equal_approx(saved.position[0], spot.x) and saved.inventory.level == 1.0 and saved.picked.size() == 1)
+	_check("and leaves no temporary file", not FileAccess.file_exists(file + ".tmp"))
+
+	var trees: Array = _trees(world)
+	world.remove(trees[0])
+	world.remove(trees[1])
+	world.make_crafting({type = "stump", chunk = trees[1].chunk, cell = trees[1].cell})
+
+	await _play()
+	world = current_scene.terrain
+	_check("stumps and crafting stumps are kept", _type(world, trees[0]) == "stump" and _type(world, trees[1]) == "crafting stump" and world.stumps.size() == 2)
+	for tree in trees:  # the rest is about plants and stones
+		world.picked.erase(world.tile_of(tree))
+		world.stumps.erase(world.tile_of(tree))
+	_check("kept after leaving the world", current_scene.inventory.level == 1 and current_scene.inventory.slots.size() == 16)
+	_check("what was broken stays gone", world.shown[item.chunk].get_node("Objects").get_cell_source_id(item.cell) == -1 and world.picked.size() == 1)
+
+	# Plants grow back, stones do not.
+	var tile: Vector2i = world.picked.keys()[0]
+	_check("the time left is kept too", world.picked[tile] > 590.0 and world.picked[tile] < 610.0)
+	world.clock = world.picked[tile] - 2.0
+	await create_timer(1.2).timeout
+	_check("a plant is not back too early", _source(world, item) == -1)
+	await create_timer(2.0).timeout
+	_check("a plant grows back", _source(world, item) == world.object_at(tile).x and world.picked.is_empty())
+	var stones := _find(world, false)
+	world.remove(stones)
+	world.clock += 1e6
+	await create_timer(1.2).timeout
+	_check("a stone stays gone", _source(world, stones) == -1 and world.picked.size() == 1)
+	await _play()
+	world = current_scene.terrain
+	_check("also after leaving", world.picked.values() == [INF])
+
+	# A world saved by the first version of picking up: only tile numbers.
+	var number := tile.x + tile.y * 2048
+	await _leave()
+	out = FileAccess.open(file, FileAccess.WRITE)
+	out.store_string('{"name":"A","seed":1,"picked":[%d,"x",[1],[5,-1]]}' % number)
+	out.close()
+	await _play()
+	world = current_scene.terrain
+	_check("older and odd saves load", world.picked.size() == 2 and world.picked[tile] == 0.0 and world.picked[Vector2i(5, 0)] == INF)
+	await _leave()
+
+
+# A plant or stone away from the player.
+func _find(world: Node2D, plant: bool) -> Dictionary:
+	for chunk in world.shown:
+		var objects = world.shown[chunk].get_node_or_null("Objects")
+		if objects:
+			for cell in objects.get_used_cells():
+				var far: bool = world.target.position.distance_to(world.shown[chunk].position + objects.roots(cell)) > 50.0
+				if far and objects.get_cell_source_id(cell) in range(6, 21) and (objects.get_cell_source_id(cell) <= 9) == plant:
+					return {type = objects.type_of(cell), chunk = chunk, cell = cell}
+	return {}
+
+
+func _trees(world: Node2D) -> Array:
+	var found := []
+	for chunk in world.shown:
+		var objects = world.shown[chunk].get_node_or_null("Objects")
+		if objects:
+			for cell in objects.get_used_cells():
+				if objects.get_cell_source_id(cell) <= 5 and found.size() < 2:
+					found.append({type = objects.type_of(cell), chunk = chunk, cell = cell})
+	return found
+
+
+func _type(world: Node2D, item: Dictionary) -> String:
+	return world.shown[item.chunk].get_node("Objects").type_of(item.cell)
+
+
+func _source(world: Node2D, item: Dictionary) -> int:
+	return world.shown[item.chunk].get_node("Objects").get_cell_source_id(item.cell)
+
+
+func _leave() -> void:
+	change_scene_to_file("res://menu/main_menu.tscn")
+	await _frames(3)
+
+
+func _play() -> void:
+	Worlds.current = file
+	change_scene_to_file("res://menu/main_menu.tscn")
+	await _frames(3)
+	change_scene_to_file("res://main.tscn")
+	await _frames(4)
+
+
+func _press(action: String) -> void:
+	for down in [true, false]:
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = down
+		Input.parse_input_event(event)
+		await _frames(2)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await process_frame
+
+
+func _check(what: String, ok: bool) -> void:
+	failed += int(not ok)
+	print("ok   " if ok else "FAIL ", what)

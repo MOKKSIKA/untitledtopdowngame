@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://cotve6ms2wys2"
+path="res://.godot/imported/woodhit.mp3-66645bee916910f48f69bd37da5026b1.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/sound effects/woodhit.mp3"
+dest_files=["res://.godot/imported/woodhit.mp3-66645bee916910f48f69bd37da5026b1.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

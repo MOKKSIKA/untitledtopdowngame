@@ -1,0 +1,169 @@
+# Run: godot --headless --path . --script res://tests/world_test.gd
+# Optional: "-- 100 20" checks 20 worlds starting at seed 100.
+extends SceneTree
+
+const Generator := preload("res://world/world_generator.gd")
+const STEP := 8  # look at every 8th tile
+const N := Generator.SIZE / STEP
+
+var failed := 0
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	var first := int(args[0]) if args.size() == 2 else 1
+	var worlds := int(args[1]) if args.size() == 2 else 6
+	var used := {}
+	var bad := []
+	for world_seed in range(first, first + worlds):
+		var generator := Generator.new(world_seed)
+		var land := PackedByteArray()
+		var count := 0
+		for y in N:
+			for x in N:
+				var tile := generator.get_tile(x * STEP, y * STEP)
+				used[tile.x] = true
+				used[tile.y] = true
+				land.append(int(tile.x > Generator.DEEP))
+				count += land[-1]
+		var ocean := 100.0 - 100.0 * count / land.size()
+		var sizes := _land_sizes(land)
+		var continents := sizes.filter(func(size): return size >= N * N / 100).size()
+		var islands := sizes.size() - continents
+		var spawn := generator.find_spawn()
+		var spawn_ok := generator.get_tile(spawn.x, spawn.y).x >= Generator.GRASS
+		if ocean < 57 or ocean > 63 or continents < 5 or continents > 13 or islands < 5 or not spawn_ok:
+			bad.append("seed %d: ocean %.1f%%, %d continents, %d islands, spawn %s" % [world_seed, ocean, continents, islands, spawn])
+	_check("60%% ocean, 5-13 continents, islands and a start on grass in %d worlds %s" % [worlds, bad], bad.is_empty())
+	if args.size() == 2:
+		quit(failed)
+		return
+
+	# Not here: wet red sand (35) is only dug up, and teal grass (73) has no biome.
+	var expected := [0, 1, 2, 255]
+	expected.append_array(range(16, 23) + [32, 33, 34, 36, 37] + range(48, 53) + range(64, 73) + [74, 75, 76])
+	_check("every ground type that belongs in the world is used, and no other", used.size() == expected.size() and expected.all(func(code): return used.has(code)))
+
+	var a := Generator.new(7)
+	var b := Generator.new(7)
+	b.build_chunk(Vector2i(9, 9))  # a different order must not matter
+	_check("same seed, same chunk", a.build_chunk(Vector2i(20, 30)) == b.build_chunk(Vector2i(20, 30)))
+	var on_land := a.find_spawn() / Generator.CHUNK
+	_check("other seed, other chunk", a.build_chunk(on_land) != Generator.new(8).build_chunk(on_land))
+	_check("chunks match the world tile by tile, also over its edge", _matches(a, Vector2i(0, 0)) and _matches(a, Vector2i(63, 63)) and _matches(a, on_land))
+	_check("no jump at the edge of the world", _edge_is_smooth(a))
+	await _test_streaming()
+	print("failed: ", failed)
+	quit(failed)
+
+
+# Sizes of all separate pieces of land, going around the edges of the world.
+func _land_sizes(land: PackedByteArray) -> Array:
+	var sizes := []
+	for start in land.size():
+		if not land[start]:
+			continue
+		land[start] = 0
+		var queue := PackedInt32Array([start])
+		var next := 0
+		while next < queue.size():
+			var x := queue[next] % N
+			var y := queue[next] / N
+			next += 1
+			for i in [y * N + (x + 1) % N, y * N + (x + N - 1) % N, (y + 1) % N * N + x, (y + N - 1) % N * N + x]:
+				if land[i]:
+					land[i] = 0
+					queue.append(i)
+		sizes.append(queue.size())
+	return sizes
+
+
+# Compares the drawn tiles of a chunk with edges worked out from the world directly.
+func _matches(generator: Generator, chunk: Vector2i) -> bool:
+	var data := generator.build_chunk(chunk)
+	var layers: Array[TileMapLayer] = []
+	for i in Generator.LAYERS:
+		var layer := TileMapLayer.new()
+		if not data[i].is_empty():
+			layer.tile_map_data = data[i]
+		layers.append(layer)
+	var ok := true
+	for y in Generator.CHUNK:
+		for x in Generator.CHUNK:
+			var ground := []
+			var stone := []
+			for corner in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]:
+				var cell: Vector2i = (chunk * Generator.CHUNK + Vector2i(x, y) + corner + Vector2i.ONE * Generator.SIZE) % Generator.SIZE
+				var tile := generator.get_tile(cell.x, cell.y)
+				ground.append(tile.x)
+				stone.append(tile.y if tile.y != Generator.NONE else -1)
+			var expected := {}
+			for tile in Generator.Ground.edge_tiles(ground):
+				expected[tile.x] = tile
+			for tile in Generator.Ground.edge_tiles(stone):
+				expected[tile.x + 4] = tile
+			for i in Generator.LAYERS:
+				var source := layers[i].get_cell_source_id(Vector2i(x, y))
+				var atlas := layers[i].get_cell_atlas_coords(Vector2i(x, y))
+				if expected.has(i):
+					ok = ok and expected[i].y == source and Vector2i(expected[i].z, expected[i].w) == atlas
+				else:
+					ok = ok and source == -1
+	for layer in layers:
+		layer.free()
+	return ok
+
+
+# Neighbouring tiles should differ about as often across the edge as anywhere else.
+func _edge_is_smooth(generator: Generator) -> bool:
+	var last := Generator.SIZE - 1
+	var changes := [0, 0, 0, 0]
+	for i in Generator.SIZE:
+		changes[0] += int(generator.get_tile(last, i).z != generator.get_tile(0, i).z)
+		changes[1] += int(generator.get_tile(i, last).z != generator.get_tile(i, 0).z)
+		changes[2] += int(generator.get_tile(700, i).z != generator.get_tile(701, i).z)
+		changes[3] += int(generator.get_tile(i, 700).z != generator.get_tile(i, 701).z)
+	print("     biome changes over the edge ", changes.slice(0, 2), ", elsewhere ", changes.slice(2))
+	return maxi(changes[0], changes[1]) < Generator.SIZE / 20
+
+
+func _test_streaming() -> void:
+	change_scene_to_file("res://main.tscn")
+	await process_frame
+	await process_frame
+	var world: Node2D = current_scene.get_node("World")
+	var player: Node2D = current_scene.get_node("Player")
+	_check("9 chunks around the player at the start", world.shown.size() == 9)
+
+	# Walk east over the edge of the world and all the way back.
+	var size: int = world.CHUNK_PIXELS
+	player.position = Vector2(62.5 * size, 10.5 * size)
+	await _settle(world)
+	var before = world.cache[Vector2i(62, 10)]
+	for step in range(1, 5):
+		player.position.x += size
+		await _settle(world)
+	_check("chunks continue past the edge of the world", world.shown.has(Vector2i(66, 10)) and world.cache.has(Vector2i(2, 10)))
+	_check("far chunks are removed", not world.shown.has(Vector2i(62, 10)) and world.shown.size() <= 25)
+	player.position.x -= 4 * size
+	await _settle(world)
+	_check("coming back reuses the stored chunk", world.shown.has(Vector2i(62, 10)) and is_same(world.cache[Vector2i(62, 10)], before))
+	for i in 40:
+		player.position.y += size * 3
+		await _settle(world)
+	_check("stored chunks stay limited", world.cache.size() <= world.CACHE_LIMIT)
+	player.position.y += size * 5
+	await process_frame  # leave while chunks are still being built
+
+
+func _settle(world: Node2D) -> void:
+	await process_frame
+	while not world.building.is_empty():
+		await process_frame
+	for i in 10:
+		await process_frame
+
+
+func _check(what: String, ok: bool) -> void:
+	failed += int(not ok)
+	print("ok   " if ok else "FAIL ", what)

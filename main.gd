@@ -1,0 +1,148 @@
+extends Node2D
+
+const Worlds := preload("res://menu/worlds.gd")
+const Inventory := preload("res://inventory/inventory.gd")
+
+const AUTOSAVE_TIME := 30.0  # seconds, stands still while paused
+
+var world = null  # contents of the world file, null when there is nothing safe to save to
+var inventory := Inventory.new()
+var autosave := Timer.new()
+
+@onready var player: CharacterBody2D = $Player
+@onready var terrain := $World
+@onready var inventory_screen := $InventoryScreen
+@onready var breaker := $Breaker
+@onready var drops := $Drops
+@onready var crafting_screen := $CraftingScreen
+@onready var builder := $Builder
+@onready var room := $Room
+@onready var crates := $Crates
+@onready var save_note := $SaveNote
+
+
+func _ready() -> void:
+	_load_world()
+	# Without a usable world file, for example when this scene is started on its own, there is always the same world.
+	terrain.start(int(world.seed) if world else 1)
+	player.ground_at = func(point): return "wood" if room.is_inside() else terrain.step_sound_at(point)
+	var saved = world.get("position") if world else null
+	if saved is Array and saved.size() == 2 and saved[0] is float and saved[1] is float:
+		player.position = Vector2(saved[0], saved[1])
+	else:
+		player.position = (Vector2(terrain.generator.find_spawn()) + Vector2(0.5, 0.5)) * terrain.TILE
+	if world:
+		inventory.load_data(world.get("inventory"))
+		if world.get("time") is float:
+			terrain.clock = world.time
+		_load_picked(world.get("picked"))
+		_load_buildings(world.get("buildings"))
+		_load_dug(world.get("dug"))
+		drops.load_data(world.get("drops"))
+		crates.load_data(world.get("crates"))
+	inventory_screen.setup(inventory)
+	inventory_screen.thrown.connect(drops.throw)
+	terrain.load_now()
+	autosave.timeout.connect(save_and_tell)
+	add_child(autosave)
+	autosave.start(AUTOSAVE_TIME)
+
+
+# Entries are [tile number, time it grows back, stump], with -1 for never and the stump only where there is one.
+func _load_picked(entries: Variant) -> void:
+	if entries is not Array:
+		return
+	for entry in entries:
+		if entry is float:  # saved before plants grew back: they do so right away
+			entry = [entry, 0.0 if terrain.object_at(_tile(entry)).x <= terrain.Objects.LAST_PLANT else -1.0]
+		if entry is Array and entry.size() in [2, 3] and entry[0] is float and entry[1] is float:
+			terrain.picked[_tile(entry[0])] = entry[1] if entry[1] >= 0 else INF
+			var source: int = terrain.object_at(_tile(entry[0])).x
+			var states: Array = [terrain.STUMP, terrain.CRAFTING] if terrain.Objects.STUMPS.has(source) else [terrain.EMPTY] if source in terrain.Objects.BERRIES else []
+			if entry.size() == 3 and entry[2] is float and int(entry[2]) in states:
+				terrain.stumps[_tile(entry[0])] = int(entry[2])
+
+
+# Entries are [tile number, index in Objects.BUILDINGS].
+func _load_buildings(entries: Variant) -> void:
+	if entries is not Array:
+		return
+	for entry in entries:
+		if entry is Array and entry.size() == 2 and entry[0] is float and entry[1] is float:
+			if entry[1] >= 0 and entry[1] < terrain.Objects.BUILDINGS.size():
+				terrain.buildings[_tile(entry[0])] = int(entry[1])
+
+
+func _load_dug(entries: Variant) -> void:
+	if entries is Array:
+		for entry in entries:
+			if entry is float:
+				terrain.dug[_tile(entry)] = true
+
+
+func is_screen_open() -> bool:
+	return inventory_screen.screen.visible or crafting_screen.visible
+
+
+func _tile(number: float) -> Vector2i:
+	var size: int = terrain.Generator.SIZE
+	return Vector2i(posmod(int(number), size), posmod(int(number) / size, size))
+
+
+func _load_world() -> void:
+	if Worlds.current.is_empty():
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(Worlds.current))
+	if data is not Dictionary:
+		return  # damaged file: leave it as it is instead of overwriting it
+	world = data
+	if world.get("seed") is not float:
+		# Made before worlds were generated: give it a seed, and forget the position from the old test map.
+		world["seed"] = float(randi())
+		world.erase("position")
+		_write_world()  # right away: stopping the game from the editor skips _exit_tree, and the next start would pick another seed
+
+
+# Runs on every way out: main menu, quit button and closing the window.
+func _exit_tree() -> void:
+	_save()
+
+
+func save_and_tell() -> void:
+	save_note.tell(_save())
+
+
+func _save() -> bool:
+	if world == null:
+		return false
+	# The world repeats, so store the matching position inside it.
+	var size := float(terrain.Generator.SIZE * terrain.TILE)
+	var place: Vector2 = room.doorstep if room.is_inside() else player.position  # she starts outside the house again
+	world["position"] = [fposmod(place.x, size), fposmod(place.y, size)]
+	world["inventory"] = inventory.to_data()
+	world["time"] = terrain.clock
+	world["picked"] = terrain.picked.keys().map(func(tile):
+		var back: float = terrain.picked[tile]
+		var entry := [tile.x + tile.y * terrain.Generator.SIZE, back if is_finite(back) else -1.0]
+		return entry + [terrain.stumps[tile]] if terrain.stumps.has(tile) else entry)
+	world["buildings"] = terrain.buildings.keys().map(func(tile):
+		return [tile.x + tile.y * terrain.Generator.SIZE, terrain.buildings[tile]])
+	world["dug"] = terrain.dug.keys().map(func(tile): return tile.x + tile.y * terrain.Generator.SIZE)
+	world["drops"] = drops.to_data()
+	world["crates"] = crates.to_data()
+	return _write_world()
+
+
+# Into a second file that then takes the place of the first, so being killed halfway does not damage the world.
+func _write_world() -> bool:
+	var temporary := Worlds.current + ".tmp"
+	var file := FileAccess.open(temporary, FileAccess.WRITE)
+	if file == null:
+		push_error("World could not be saved: " + error_string(FileAccess.get_open_error()))
+		return false
+	var complete := file.store_string(JSON.stringify(world))
+	file.close()
+	var error := DirAccess.rename_absolute(temporary, Worlds.current) if complete else ERR_FILE_CANT_WRITE
+	if error != OK:
+		push_error("World could not be saved: " + error_string(error))
+	return error == OK

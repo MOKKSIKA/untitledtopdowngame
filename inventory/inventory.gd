@@ -1,0 +1,206 @@
+extends RefCounted
+## What the player carries. Upgrades add slots and are paid with items.
+
+signal changed
+
+const ICONS := "res://assets/sprites/items/"
+const ITEMS := {
+	"blueberry": preload(ICONS + "food/blueberryitem.png"),
+	"raspberry": preload(ICONS + "food/raspberryitem.png"),
+	"wood": preload(ICONS + "materials/wooditem.png"),
+	"rye": preload(ICONS + "food/ryeitem.png"),
+	"flax": preload(ICONS + "materials/flaxitem.png"),
+	"flint": preload(ICONS + "minerals/flintitem.png"),
+	"stone": preload(ICONS + "minerals/stoneitem.png"),
+	"limestone": preload(ICONS + "minerals/limestoneitem.png"),
+	"salt": preload("res://inventory/salt.tres"),  # no icon drawn yet, so this is the rock itself
+	"cassiterite": preload(ICONS + "ores/cassiteriteitem.png"),
+	"pyrite": preload(ICONS + "ores/pyriteitem.png"),
+	"malachite": preload(ICONS + "ores/malachiteitem.png"),
+	"obsidian": preload(ICONS + "ores/obsidianitem.png"),
+	"quartz": preload(ICONS + "ores/quartzitem.png"),
+	"sulfur": preload(ICONS + "ores/sulfuritem.png"),
+	# Temporary pictures, draw over the files to replace them.
+	"rope": preload(ICONS + "materials/ropeitem.png"),
+	"flax paper": preload(ICONS + "materials/flaxpaperitem.png"),
+	"primitive blueprint sheet": preload(ICONS + "materials/blueprintitem.png"),
+	"flint knife": preload(ICONS + "tools/flintknife.png"),
+	"obsidian knife": preload(ICONS + "tools/obsidianknife.png"),
+	"stone hammer": preload(ICONS + "tools/stonehammer.png"),
+	"stone shovel": preload(ICONS + "tools/stoneshovel.png"),
+	"clay": preload(ICONS + "minerals/clay_icon.png"),
+	"crate": preload("res://inventory/crate.tres"),
+}
+const RECIPES := {  # made at a crafting stump
+	"rope": {"flax": 3, "stone": 1},
+	"flax paper": {"flax": 9},
+	"primitive blueprint sheet": {"flax paper": 3},
+	"flint knife": {"flint": 2, "wood": 1, "flax": 1},
+	"obsidian knife": {"obsidian": 2, "wood": 1, "flax": 2},
+	"stone hammer": {"stone": 3, "wood": 2, "flax": 1},
+	"stone shovel": {"stone": 3, "wood": 2, "flax": 1},
+	"crate": {"wood": 8},
+}
+const RECIPE_GROUPS := {  # tabs of the crafting screen, every recipe is in one of them
+	"Materials": ["rope", "flax paper"],
+	"Tools": ["flint knife", "obsidian knife", "stone hammer", "stone shovel"],
+	"Building": ["primitive blueprint sheet", "crate"],
+}
+const STACK := 20  # most of one item in a slot, except tools
+const SLOTS := [8, 16, 24, 32]  # per level
+const COSTS := [{"flax": 5}, {"flax": 10, "flint": 3}, {"flax": 20, "stone": 10}]  # to reach the next level
+
+var level := 0
+var slots := []  # [item, count] or null
+
+
+func _init() -> void:
+	slots.resize(SLOTS[0])
+
+
+static func stack_size(item: String) -> int:
+	return 1 if item in RECIPE_GROUPS.Tools else STACK
+
+
+func has_room(item: String, amount := 1) -> bool:
+	var room := 0
+	for slot in slots:
+		if slot == null:
+			room += stack_size(item)
+		elif slot[0] == item:
+			room += stack_size(item) - slot[1]
+	return room >= amount
+
+
+# A stack that is not full yet, otherwise an empty slot, otherwise -1.
+func _slot_for(item: String) -> int:
+	for i in slots.size():
+		if slots[i] and slots[i][0] == item and slots[i][1] < stack_size(item):
+			return i
+	return slots.find(null)
+
+
+## Adds all of it, or nothing and returns false when there is no room.
+func add(item: String, amount := 1) -> bool:
+	if not has_room(item, amount):
+		return false
+	for i in amount:
+		var free := _slot_for(item)
+		if slots[free]:
+			slots[free][1] += 1
+		else:
+			slots[free] = [item, 1]
+	changed.emit()
+	return true
+
+
+## Moves a stack to another slot, also of another inventory. The same items are put together, others change places.
+func move(from: int, to: int, target := self) -> void:
+	if (from == to and target == self) or slots[from] == null:
+		return
+	var other = target.slots[to]
+	if other and other[0] == slots[from][0]:
+		var part := mini(slots[from][1], stack_size(other[0]) - other[1])
+		other[1] += part
+		remove_from(from, part)
+	else:
+		target.slots[to] = slots[from]
+		slots[from] = other
+		changed.emit()
+	if target != self:
+		target.changed.emit()
+
+
+## Moves up to an amount out of a slot into another inventory, as much as fits there.
+func give(from: int, amount: int, target: RefCounted) -> void:
+	for i in amount:
+		if slots[from] == null or not target.add(slots[from][0]):
+			return
+		remove_from(from, 1)
+
+
+func remove_from(slot: int, count: int) -> void:
+	if slots[slot] == null:
+		return
+	slots[slot][1] -= count
+	if slots[slot][1] <= 0:
+		slots[slot] = null
+	changed.emit()
+
+
+func count(item: String) -> int:
+	var total := 0
+	for slot in slots:
+		if slot and slot[0] == item:
+			total += slot[1]
+	return total
+
+
+## What the next level costs, empty at the highest one.
+func upgrade_cost() -> Dictionary:
+	return COSTS[level] if level < COSTS.size() else {}
+
+
+func can_upgrade() -> bool:
+	return not upgrade_cost().is_empty() and can_pay(upgrade_cost())
+
+
+func upgrade() -> void:
+	if not can_upgrade():
+		return
+	_pay(upgrade_cost())
+	level += 1
+	slots.resize(SLOTS[level])
+	changed.emit()
+
+
+## Makes an item out of its ingredients. Returns false and takes nothing if they are missing or there is no room.
+func craft(item: String) -> bool:
+	if not can_pay(RECIPES[item]):
+		return false
+	var before := slots.duplicate(true)
+	_pay(RECIPES[item])
+	if add(item):
+		return true
+	slots = before
+	changed.emit()
+	return false
+
+
+func can_pay(cost: Dictionary) -> bool:
+	return cost.keys().all(func(item): return count(item) >= cost[item])
+
+
+## For example "Flax 3/5,  Flint 0/3".
+func describe(cost: Dictionary) -> String:
+	return ",  ".join(cost.keys().map(func(item): return "%s %d/%d" % [item.capitalize(), count(item), cost[item]]))
+
+
+func _pay(cost: Dictionary) -> void:
+	for item in cost:
+		var left: int = cost[item]
+		for i in range(slots.size() - 1, -1, -1):
+			if left > 0 and slots[i] and slots[i][0] == item:
+				var part := mini(left, slots[i][1])
+				left -= part
+				remove_from(i, part)
+
+
+func to_data() -> Dictionary:
+	return {"level": level, "slots": slots}
+
+
+## Takes what is usable from a world file, whatever is in there.
+func load_data(data: Variant) -> void:
+	if data is not Dictionary:
+		return
+	if data.get("level") is float:
+		level = clampi(int(data.level), 0, COSTS.size())
+	slots.clear()
+	slots.resize(SLOTS[level])
+	if data.get("slots") is Array:
+		for i in mini(slots.size(), data.slots.size()):
+			var slot = data.slots[i]
+			if slot is Array and slot.size() == 2 and slot[0] is String and ITEMS.has(slot[0]) and slot[1] is float and slot[1] >= 1:
+				slots[i] = [slot[0], mini(int(slot[1]), stack_size(slot[0]))]
+	changed.emit()

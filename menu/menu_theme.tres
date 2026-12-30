@@ -1,0 +1,85 @@
+[gd_resource type="Theme" load_steps=8 format=3]
+
+[sub_resource type="StyleBoxFlat" id="normal"]
+content_margin_left = 20.0
+content_margin_right = 20.0
+bg_color = Color(0.3, 0.22, 0.16, 1)
+border_width_left = 6
+border_width_top = 6
+border_width_right = 6
+border_width_bottom = 6
+border_color = Color(0.18, 0.13, 0.1, 1)
+
+[sub_resource type="StyleBoxFlat" id="hover"]
+content_margin_left = 20.0
+content_margin_right = 20.0
+bg_color = Color(0.42, 0.31, 0.21, 1)
+border_width_left = 6
+border_width_top = 6
+border_width_right = 6
+border_width_bottom = 6
+border_color = Color(0.18, 0.13, 0.1, 1)
+
+[sub_resource type="StyleBoxFlat" id="pressed"]
+content_margin_left = 20.0
+content_margin_right = 20.0
+bg_color = Color(0.22, 0.16, 0.12, 1)
+border_width_left = 6
+border_width_top = 6
+border_width_right = 6
+border_width_bottom = 6
+border_color = Color(0.18, 0.13, 0.1, 1)
+
+[sub_resource type="StyleBoxFlat" id="focus"]
+draw_center = false
+border_width_left = 6
+border_width_top = 6
+border_width_right = 6
+border_width_bottom = 6
+border_color = Color(0.95, 0.85, 0.6, 1)
+
+[sub_resource type="StyleBoxFlat" id="dialog"]
+content_margin_left = 32.0
+content_margin_top = 32.0
+content_margin_right = 32.0
+content_margin_bottom = 32.0
+bg_color = Color(0.3, 0.22, 0.16, 1)
+border_width_left = 6
+border_width_top = 6
+border_width_right = 6
+border_width_bottom = 6
+border_color = Color(0.95, 0.85, 0.6, 1)
+
+[sub_resource type="StyleBoxFlat" id="bar"]
+content_margin_top = 20.0
+content_margin_bottom = 20.0
+bg_color = Color(0.22, 0.16, 0.12, 1)
+
+[sub_resource type="StyleBoxFlat" id="bar_fill"]
+content_margin_top = 20.0
+content_margin_bottom = 20.0
+bg_color = Color(0.95, 0.85, 0.6, 1)
+
+[resource]
+AcceptDialog/styles/panel = SubResource("dialog")
+Button/colors/font_color = Color(0.95, 0.9, 0.8, 1)
+Button/colors/font_disabled_color = Color(0.95, 0.9, 0.8, 0.35)
+Button/font_sizes/font_size = 48
+Button/styles/disabled = SubResource("pressed")
+Button/styles/focus = SubResource("focus")
+Button/styles/hover = SubResource("hover")
+Button/styles/normal = SubResource("normal")
+Button/styles/pressed = SubResource("pressed")
+DialogPanel/base_type = &"PanelContainer"
+DialogPanel/styles/panel = SubResource("dialog")
+HSlider/styles/grabber_area = SubResource("bar_fill")
+HSlider/styles/grabber_area_highlight = SubResource("bar_fill")
+HSlider/styles/slider = SubResource("bar")
+ItemList/colors/font_color = Color(0.95, 0.9, 0.8, 1)
+ItemList/font_sizes/font_size = 40
+ItemList/styles/panel = SubResource("pressed")
+Label/font_sizes/font_size = 36
+LineEdit/font_sizes/font_size = 40
+LineEdit/styles/focus = SubResource("focus")
+LineEdit/styles/normal = SubResource("pressed")
+TooltipLabel/font_sizes/font_size = 28
