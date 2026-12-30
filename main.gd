@@ -16,6 +16,9 @@ var autosave := Timer.new()
 @onready var drops := $Drops
 @onready var crafting_screen := $CraftingScreen
 @onready var builder := $Builder
+@onready var build_menu := $BuildMenu
+@onready var animals := $Animals
+@onready var ropes := $Ropes
 @onready var room := $Room
 @onready var crates := $Crates
 @onready var save_note := $SaveNote
@@ -41,6 +44,9 @@ func _ready() -> void:
 		_load_dug(world.get("dug"))
 		drops.load_data(world.get("drops"))
 		crates.load_data(world.get("crates"))
+		animals.load_data(animals.shorn, world.get("shorn"))
+		animals.load_data(animals.hunted, world.get("hunted"))
+		animals.load_kept(world.get("kept"))
 		if world.get("hunger") is float:
 			hunger.value = world.hunger
 	inventory_screen.setup(inventory)
@@ -87,7 +93,7 @@ func _load_dug(entries: Variant) -> void:
 
 
 func is_screen_open() -> bool:
-	return inventory_screen.screen.visible or crafting_screen.visible
+	return inventory_screen.screen.visible or crafting_screen.visible or build_menu.visible
 
 
 ## Puts her where the world began, or as close as possible if something was built there.
@@ -157,6 +163,9 @@ func _save() -> bool:
 	world["dug"] = terrain.dug.keys().map(func(tile): return tile.x + tile.y * terrain.Generator.SIZE)
 	world["drops"] = drops.to_data()
 	world["crates"] = crates.to_data()
+	world["shorn"] = animals.to_data(animals.shorn)
+	world["hunted"] = animals.to_data(animals.hunted)
+	world["kept"] = animals.kept_to_data()
 	world["hunger"] = hunger.value
 	world["map"] = inventory_screen.map_page.to_data()
 	return _write_world()

@@ -1,10 +1,11 @@
 extends CanvasLayer
-## Lists what can be made at a crafting stump.
+## Lists what can be made at a crafting stump, more at a crafting table, or of metal at an anvil.
 
 const Inventory := preload("res://inventory/inventory.gd")
 const REACH := 60.0  # pixels, closes when the player walks further away
 
 var place := Vector2.ZERO
+var station := ""  # where she crafts: "stump", "crafting table" or "stone anvil"
 var group: String = Inventory.RECIPE_GROUPS.keys()[0]
 
 @onready var list: VBoxContainer = %List
@@ -12,8 +13,9 @@ var group: String = Inventory.RECIPE_GROUPS.keys()[0]
 @onready var main := get_parent()
 
 
-func open(at: Vector2) -> void:
+func open(at: Vector2, where := "stump") -> void:
 	place = at
+	station = where
 	show()
 	_refresh()
 
@@ -46,12 +48,23 @@ func _refresh() -> void:
 			tabs.add_child(tab)
 			for item in Inventory.RECIPE_GROUPS[title]:
 				list.add_child(_new_row(item))
+	for title in Inventory.RECIPE_GROUPS:
+		tabs.get_node(title).visible = Inventory.RECIPE_GROUPS[title].any(_is_made_here)
+	if not tabs.get_node(group).visible:
+		group = Inventory.RECIPE_GROUPS.keys().filter(func(title): return tabs.get_node(title).visible)[0]
+	tabs.get_node(group).button_pressed = true
 	for item in Inventory.RECIPES:
 		var row := list.get_node(item)
-		row.visible = item in Inventory.RECIPE_GROUPS[group]
+		row.visible = item in Inventory.RECIPE_GROUPS[group] and _is_made_here(item)
 		var cost: Dictionary = Inventory.RECIPES[item]
 		row.get_node("Cost").text = main.inventory.describe(cost)
 		row.get_node("Make").disabled = not main.inventory.can_pay(cost)
+
+
+func _is_made_here(item: String) -> bool:
+	if station == "stump":
+		return item in Inventory.STUMP_RECIPES
+	return (item in Inventory.ANVIL_RECIPES) == (station == "stone anvil")
 
 
 func _on_tab(title: String) -> void:
@@ -67,6 +80,7 @@ func _new_row(item: String) -> Control:
 	icon.texture = Inventory.ITEMS[item]
 	icon.custom_minimum_size = Vector2(80, 80)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	row.add_child(icon)
 	var title := Label.new()
 	title.text = item.capitalize()

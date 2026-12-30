@@ -175,6 +175,13 @@ func remove(item: Dictionary) -> void:
 		objects.break_cell(item.cell)
 
 
+## Removes something without breaking it, it never comes back.
+func take_away(item: Dictionary) -> void:
+	picked[tile_of(item)] = INF
+	damaged.erase(tile_of(item))
+	shown[item.chunk].get_node("Objects").put(item.cell, Vector3i(-1, -1, -1))
+
+
 ## Turns a stump into a crafting stump. It stays one, so no tree grows back.
 func make_crafting(item: Dictionary) -> void:
 	var tile := tile_of(item)

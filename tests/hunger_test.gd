@@ -35,12 +35,12 @@ func _initialize() -> void:
 		_check("eats one " + food, main.inventory.count(food) == 1 and absf(main.hunger.value - 50.0 - main.hunger.FOOD[food]) < 0.1)
 	main.hunger.value = 95.0
 	await _right_click()
-	_check("not hungry: nothing is wasted", main.inventory.count("rye") == 1 and main.inventory_screen.hint.text == "Not hungry")
+	_check("not hungry: nothing is wasted", main.inventory.count("cooked steak") == 1 and main.inventory_screen.hint.text == "Not hungry")
 	main.hunger.value = 50.0
 	main.inventory_screen.screen.show()
 	main.inventory_screen._refresh()
 	main.breaker.interact()
-	_check("not while a screen is open", main.inventory.count("rye") == 1)
+	_check("not while a screen is open", main.inventory.count("cooked steak") == 1)
 	main.inventory_screen.close()
 	main.inventory.slots.fill(null)
 	main.inventory.add("stone")

@@ -32,10 +32,10 @@ func _initialize() -> void:
 	Worlds.current = folder + "/a.json"
 	FileAccess.open(Worlds.current, FileAccess.WRITE).store_string('{"name":"A","seed":1}')
 	await _play()
-	main.crafting_screen.open(main.player.position)
+	main.crafting_screen.open(main.player.position, "crafting table")
 	main.crafting_screen.tabs.get_node("Tools").pressed.emit()
 	var shown_rows: Array = main.crafting_screen.list.get_children().filter(func(row): return row.visible).map(func(row): return str(row.name))
-	_check("a tab shows only its own recipes", shown_rows == Inventory.RECIPE_GROUPS.Tools)
+	_check("a tab shows only its own recipes", shown_rows == Inventory.RECIPE_GROUPS.Tools.filter(func(item): return item not in Inventory.ANVIL_RECIPES))
 	main.crafting_screen.hide()
 
 	# Clear ground around the player.
@@ -48,8 +48,8 @@ func _initialize() -> void:
 	var place := here + Vector2i(0, -2)
 	_check("not on top of the player", not main.terrain.can_build(0, here))
 	_check("fits on free ground", main.terrain.can_build(0, place))
-	main.inventory.add(SHEET, 2)
-	main.builder.kind = 0
+	main.inventory.add("blueprint")
+	main.builder.chosen["blueprint"] = "small stone house"
 	await _aim(place)
 	_check("the building is shown at the mouse", main.builder.visible and main.builder.fits and main.builder.tile == place)
 	var camera: Camera2D = main.player.get_node("Camera2D")
@@ -63,7 +63,14 @@ func _initialize() -> void:
 	await _aim(place)
 	Input.action_press("hit")
 	await _frames(3)
-	_check("a click builds it for one sheet", main.terrain.buildings.size() == 1 and main.inventory.count(SHEET) == 1)
+	Input.action_release("hit")
+	_check("nothing is built without materials", main.terrain.buildings.is_empty())
+	main.inventory.add("wood", 25)
+	main.inventory.add("stone", 20)
+	await _frames(2)
+	Input.action_press("hit")
+	await _frames(3)
+	_check("a click builds it from materials, the blueprint stays", main.terrain.buildings.size() == 1 and main.inventory.count("blueprint") == 1 and main.inventory.count("wood") == 5 and main.inventory.count("stone") == 0)
 	_check("nothing fits on top of it", not main.terrain.can_build(0, place + Vector2i(3, 0)) and main.terrain.can_build(0, place + Vector2i(5, 0)))
 	await _frames(3)
 	Input.action_release("hit")
@@ -101,7 +108,10 @@ func _initialize() -> void:
 	_check("found room for a second house", main.terrain.can_build(0, second))
 	main.drops._add("flint", 1, Vector2(second) * 16, Vector2(second) * 16)
 	await create_timer(1.0).timeout
-	main.inventory_screen._select(main.inventory.slots.find([SHEET, 1]))
+	main.inventory_screen._select(main.inventory.slots.find(["blueprint", 1]))
+	main.builder.chosen["blueprint"] = "small stone house"
+	main.inventory.add("wood", 20)
+	main.inventory.add("stone", 20)
 	await _aim(second)
 	Input.action_press("hit")
 	await _frames(3)

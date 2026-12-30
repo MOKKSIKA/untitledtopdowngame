@@ -187,9 +187,10 @@ func _add(item: String, amount: int, from: Vector2, place: Vector2, thrown := fa
 	var node := Node2D.new()  # stands on the ground, so it is sorted like everything else
 	var picture := Sprite2D.new()
 	picture.texture = Inventory.ITEMS[item]
-	if picture.texture.get_width() > ICON:  # salt borrows the picture of its rock
+	if picture.texture.get_width() > ICON:  # those of workbenches, and salt borrows the one of its rock
 		var image := picture.texture.get_image()
-		image.resize(ICON, ICON, Image.INTERPOLATE_NEAREST)
+		var small := Vector2i((Vector2(image.get_size()) * ICON / maxi(image.get_width(), image.get_height())).round())
+		image.resize(small.x, small.y, Image.INTERPOLATE_NEAREST)
 		picture.texture = ImageTexture.create_from_image(image)
 	picture.scale = Vector2(SIZE, SIZE)
 	node.add_child(picture)

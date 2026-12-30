@@ -17,7 +17,7 @@ func _initialize() -> void:
 	_write('{"name":"A","seed":1}')
 	await _play()
 	var start := _seen()
-	_check("what is around her is known from the start", start > 20 and start < 50)
+	_check("what is around her is known from the start", start > 700 and start < 900)
 	main.inventory.add("flax paper", 3)
 	main.inventory.add("rope")
 	_check("a map can be crafted", main.inventory.craft("map") and main.inventory.count("map") == 1 and main.inventory.count("rope") == 0)
@@ -50,19 +50,56 @@ func _initialize() -> void:
 	_check("dropping things on it does nothing", main.inventory.count("stone") == 1)
 	await _drag(map, map)
 	_check("dragging looks around", map.pan != Vector2.ZERO)
+
+	# Zoom.
+	map.pan = Vector2.ZERO
+	var under: Vector2 = map._middle() + (Vector2(300, 100) - map.size / 2) / map.ZOOMS[map.zoom]
+	var selected: int = view.selected
+	await _press(Vector2(300, 100), MOUSE_BUTTON_WHEEL_UP)
+	_check("the wheel zooms in, and not through the hotbar", map.zoom == 2 and view.selected == selected)
+	_check("around the mouse", under.is_equal_approx(map._middle() + (Vector2(300, 100) - map.size / 2) / map.ZOOMS[map.zoom]))
+	for i in 5:
+		await _press(map.get_node("%Zoom").position + Vector2(32, 32), MOUSE_BUTTON_LEFT)
+	_check("the + button zooms in as far as it goes", map.zoom == map.ZOOMS.size() - 1 and map.get_node("%Zoom").get_child(0).disabled)
+	for i in 5:
+		await _press(map.get_node("%Zoom").position + Vector2(32, 104), MOUSE_BUTTON_LEFT)
+	_check("the - button zooms out", map.zoom == 0 and map.get_node("%Zoom").get_child(1).disabled)
+
+	# Waypoints.
+	map.pan = Vector2.ZERO
+	await _press(map.get_node("%Waypoints").position + Vector2(104, 32), MOUSE_BUTTON_LEFT)
+	await _press(Vector2(300, 200), MOUSE_BUTTON_RIGHT)
+	await _press(Vector2(700, 200), MOUSE_BUTTON_RIGHT)
+	_check("a right click sets a waypoint with the chosen icon", map.waypoints.size() == 2 and map.waypoints[0].z == 1)
+	_check("where the mouse is", map._icon_rect(map.waypoints[0]).grow(3).has_point(Vector2(300, 200)))
+	await _press(map._icon_rect(map.waypoints[0]).get_center(), MOUSE_BUTTON_RIGHT)
+	_check("another one removes it", map.waypoints.size() == 1)
+	var marked: Array = map.waypoints.duplicate()
+	main.terrain.buildings[Vector2i(5, 5)] = 3
+	map.zoom = map.HOUSE_ZOOM
+	await _frames(2)
+	_check("houses are drawn when zoomed in", map.houses.has(3))
+	main.terrain.buildings.erase(Vector2i(5, 5))
 	view.get_node("%Tabs").get_child(2).button_pressed = true
 	_check("the other tabs are still empty", not map.visible)
 
 	var known: PackedByteArray = map.explored.duplicate()
 	await _play()
 	_check("saved", map.unlocked and map.explored == known and not map.slot.visible)
-	for broken in ['5', '{"unlocked":"x","explored":7}', '{"unlocked":true,"explored":"AAAA"}']:
+	_check("waypoints too", map.waypoints == marked)
+	var old := PackedByteArray()
+	old.resize(map.SIZE * map.SIZE / 4)
+	old[old.size() - 1] = 65
+	map.explored.fill(0)
+	map.load_data({"explored": Marshalls.raw_to_base64(old.compress(FileAccess.COMPRESSION_DEFLATE))})
+	_check("maps from before the zoom are kept", _seen() == 4 and map.explored[-1] == 65)
+	for broken in ['5', '{"unlocked":"x","explored":7}', '{"unlocked":true,"explored":"AAAA","waypoints":[5,[1,2],[1,2,"x"],[-1,99999,99]]}']:
 		change_scene_to_file("res://menu/main_menu.tscn")
 		await _frames(3)
 		_write('{"name":"A","seed":1,"map":%s}' % broken)
 		change_scene_to_file("res://main.tscn")
 		await _frames(4)
-		_check("damaged map %s still works" % broken, current_scene.inventory_screen.map_page.explored.size() == 256 * 256)
+		_check("damaged map %s still works" % broken, current_scene.inventory_screen.map_page.explored.size() == 512 * 512)
 
 	change_scene_to_file("res://menu/main_menu.tscn")
 	await _frames(3)
@@ -95,6 +132,16 @@ func _drag(from: Control, to: Control) -> void:
 	await _button(from, true)
 	await _move(to, MOUSE_BUTTON_MASK_LEFT)
 	await _button(to, false)
+
+
+func _press(at: Vector2, button: MouseButton) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		event.position = root.get_final_transform() * (map.get_global_rect().position + at)
+		Input.parse_input_event(event)
+		await _frames(2)
 
 
 func _move(over: Control, buttons: int) -> void:

@@ -11,6 +11,15 @@ const RESOURCES := {  # type in object_tiles.tres -> hp, item it drops, how many
 	"stump": [4, "wood", 1],
 	"crafting stump": [8, "stone", 1],
 	"crate": [6, "crate", 1],
+	"crafting table": [8, "crafting table", 1],
+	"campfire": [6, "campfire", 1],
+	"crucible": [10, "crucible", 1],
+	"mold": [4, "mold", 1],
+	"stone anvil": [12, "stone anvil", 1],
+	"boulder 1": [12, "stone", 4],
+	"boulder 2": [12, "stone", 4],
+	"limestone rock 1": [12, "limestone", 3],
+	"limestone rock 2": [12, "limestone", 3],
 	"ground": [3, "clay", 1],  # only with a shovel
 	"blueberry": [2, "blueberry", 2],
 	"raspberry": [2, "raspberry", 2],
@@ -33,6 +42,8 @@ const BERRIES := ["blueberry", "raspberry"]
 const DAMAGE := 1  # with bare hands or the wrong tool
 const KNIVES := {"flint knife": 2, "obsidian knife": 3}  # damage to plants, trees and stumps
 const HAMMERS := {"stone hammer": 3}  # damage to stone
+const SHEARS := "copper shears"  # give more wool than a knife
+const STONE_BENCHES := ["crucible", "mold", "stone anvil", "boulder 1", "boulder 2", "limestone rock 1", "limestone rock 2"]
 const SHOVEL := "stone shovel"
 const HIT_TIME := 0.35  # seconds between hits
 # Seconds, skips the quiet start of a sound so it is heard right with the hit.
@@ -85,15 +96,22 @@ func _process(delta: float) -> void:
 	var on_hotbar: bool = main.inventory_screen.is_on_hotbar(aim)
 	if on_hotbar:
 		released = false  # a click on a slot should not hit anything, also not when it is dragged off
-	var busy: bool = on_hotbar or main.is_screen_open() or main.inventory_screen.selected_item() == main.builder.SHEET
+	var busy: bool = on_hotbar or main.is_screen_open() or main.builder.BLUEPRINTS.has(main.inventory_screen.selected_item())
 	target = {} if busy else _find(point)
 	if target and target != last:
-		if target.type == "crafting stump":
+		var tie: Array = main.ropes.action(target)
+		if tie:
+			main.inventory_screen.say(tie[0])
+		elif target.type == "crafting stump":
 			main.inventory_screen.say("Right-click to craft")
 		elif target.type == "door":
 			main.inventory_screen.say("Right-click to go in")
 		elif target.type == "crate":
 			main.inventory_screen.say("Right-click to open")
+		elif target.has("crate"):
+			main.inventory_screen.say(target.crate.hint())
+		elif target.type == "sheep" and main.animals.has_wool(target.animal):
+			main.inventory_screen.say("Right-click to shear it" if can_shear() else "Shear it with a knife or shears")
 		elif target.type in BERRIES:
 			main.inventory_screen.say("Right-click to pick the berries")
 		elif _can_make_crafting():
@@ -106,7 +124,7 @@ func _process(delta: float) -> void:
 		hit()
 	if target.is_empty():
 		return
-	var rect: Rect2 = (target.crate.rect() if target.type == "crate" else main.terrain.target_rect(target)).grow(2)
+	var rect: Rect2 = (target.animal.rect() if target.has("animal") else target.crate.rect() if target.has("crate") else main.terrain.target_rect(target)).grow(2)
 	frame.position = rect.position
 	frame.size = rect.size
 	frame.region_rect.position.x = 16 * (int(time / FRAME_TIME) % 2)
@@ -116,13 +134,16 @@ func _process(delta: float) -> void:
 func _find(point: Vector2) -> Dictionary:
 	var crate: Node2D = main.crates.at(point)
 	if crate:
-		return {type = "crate", crate = crate}
+		return {type = crate.item, crate = crate}
 	if main.room.is_inside():
 		return {}
+	var animal: Node2D = null if main.crates.Crate.KINDS.has(main.inventory_screen.selected_item()) else main.animals.at(point)
+	if animal:
+		return {type = animal.kind, animal = animal}
 	var found: Dictionary = main.terrain.find_target(point, REACH)
 	if found.get("type") == "building":
 		return main.terrain.find_door(found, point)  # nothing else of a house can be used, and nothing behind it can be reached
-	if main.inventory_screen.selected_item() == main.builder.CRATE:
+	if main.crates.Crate.KINDS.has(main.inventory_screen.selected_item()):
 		return {}  # a click puts it down
 	if found.is_empty() and main.inventory_screen.selected_item() == SHOVEL:
 		return main.terrain.find_ground(point, REACH)
@@ -130,9 +151,23 @@ func _find(point: Vector2) -> Dictionary:
 
 
 func hit() -> void:
-	if target.type == "crate":
-		wood_hit.play(WOOD_HIT_START)
-		if target.crate.hit(KNIVES.get(main.inventory_screen.selected_item(), DAMAGE)) >= RESOURCES.crate[0]:
+	if target.has("animal"):
+		if not target.animal.data.has("hp"):
+			return
+		if target.animal.hit(KNIVES.get(main.inventory_screen.selected_item(), DAMAGE)) >= target.animal.data.hp:
+			main.animals.kill(target.animal)
+			released = false
+			target = {}
+			visible = false
+		return
+	if target.has("crate"):
+		if target.crate.is_rock():
+			boulder_hit.play(BOULDER_HIT_START)
+		elif _is_stone():
+			stone_hit.play(STONE_HIT_START)
+		else:
+			wood_hit.play(WOOD_HIT_START)
+		if target.crate.hit(_strength()) >= RESOURCES[target.type][0]:
 			main.crates.break_open(target.crate)
 			released = false
 			target = {}
@@ -144,10 +179,10 @@ func hit() -> void:
 		dig.play()
 	if resource[1] == "wood" or target.type == "crafting stump":
 		wood_hit.play(WOOD_HIT_START)
-	var is_boulder: bool = main.terrain.is_stone(target) and resource[0] >= BOULDER_HP
+	var is_boulder: bool = _is_stone() and resource[0] >= BOULDER_HP
 	if is_boulder:
 		boulder_hit.play(BOULDER_HIT_START)
-	elif main.terrain.is_stone(target):
+	elif _is_stone():
 		stone_hit.play(STONE_HIT_START)
 	if main.terrain.damage(target, _strength()) < resource[0]:
 		return
@@ -160,8 +195,12 @@ func hit() -> void:
 	visible = false
 
 
+func _is_stone() -> bool:
+	return target.type in STONE_BENCHES if target.has("crate") else main.terrain.is_stone(target)
+
+
 func _strength() -> int:
-	var tools := HAMMERS if main.terrain.is_stone(target) else KNIVES
+	var tools := HAMMERS if _is_stone() else KNIVES
 	return tools.get(main.inventory_screen.selected_item(), DAMAGE)
 
 
@@ -173,16 +212,23 @@ func _unhandled_input(event: InputEvent) -> void:
 func interact() -> void:
 	if main.is_screen_open():
 		return
+	var tie: Array = main.ropes.action(target)
 	if target.is_empty():
 		main.hunger.eat()
+	elif tie.size() == 2:
+		tie[1].call()
 	elif target.type == "crafting stump":
 		main.crafting_screen.open(main.terrain.target_rect(target).get_center())
 	elif target.type == "crate":
 		main.crates.open(target.crate)
+	elif target.has("crate"):
+		target.crate.use()
 	elif target.type == "door":
 		main.room.enter(target)
 		target = {}
 		visible = false
+	elif target.type == "sheep" and can_shear() and main.animals.has_wool(target.animal):
+		main.animals.shear(target.animal)
 	elif target.type in BERRIES:
 		var amount := randi_range(RESOURCES[target.type][2], RESOURCES[target.type].back())
 		if main.inventory.add(target.type, amount):
@@ -197,16 +243,20 @@ func interact() -> void:
 		main.hunger.eat()
 
 
+func can_shear() -> bool:
+	return KNIVES.has(main.inventory_screen.selected_item()) or main.inventory_screen.selected_item() == SHEARS
+
+
 func _can_make_crafting() -> bool:
 	return target.type == "stump" and main.inventory_screen.selected_item() == "stone"
 
 
 # Bar with what is left of its hp, once it has been hit.
 func _draw() -> void:
-	if target.is_empty() or target.type == "door":
+	if target.is_empty() or target.type == "door" or (target.has("animal") and not target.animal.data.has("hp")):
 		return
-	var hp: float = RESOURCES[target.type][0]
-	var left: float = hp - (target.crate.hit(0) if target.type == "crate" else main.terrain.damage(target, 0))
+	var hp: float = target.animal.data.hp if target.has("animal") else RESOURCES[target.type][0]
+	var left: float = hp - (target.animal.hit(0) if target.has("animal") else target.crate.hit(0) if target.has("crate") else main.terrain.damage(target, 0))
 	if left == hp:
 		return
 	var top := maxf(frame.position.y - BAR.y - 3, frame.position.y + frame.size.y - BAR_HEIGHT)

@@ -12,7 +12,7 @@ func _initialize() -> void:
 	var player = current_scene.player
 	var ground: Node2D = world.shown.values()[0].get_child(0)
 	_check("between the ground and the objects", ground.z_index < world.shadows.z_index and world.shadows.z_index < 0)
-	_check("every chunk has one, and the player", world.shadows.get_child_count() == world.shown.size() + 1)
+	_check("every chunk has one, the player and every animal", world.shadows.get_child_count() == world.shown.size() + 1 + current_scene.animals.get_child_count())
 	player.position += Vector2(0.4, 0)
 	await _frames(2)
 	_check("hers stays under her", world.shadows.walker_shadow.position == player.position)
@@ -42,7 +42,7 @@ func _initialize() -> void:
 	player.position += Vector2(5000, 0)
 	world.load_now()
 	await _frames(2)
-	_check("shadows leave with their chunk", world.shadows.get_child_count() == world.shown.size() + 1)
+	_check("shadows leave with their chunk", world.shadows.get_child_count() == world.shown.size() + 1 + current_scene.animals.get_child_count())
 	print("failed: ", failed)
 	quit(failed)
 

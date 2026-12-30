@@ -1,4 +1,4 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene load_steps=29 format=3]
 
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1"]
 [ext_resource type="Script" path="res://main.gd" id="main_script"]
@@ -6,6 +6,9 @@
 [ext_resource type="Script" path="res://world/world.gd" id="world"]
 [ext_resource type="PackedScene" path="res://inventory/inventory_screen.tscn" id="inventory"]
 [ext_resource type="PackedScene" path="res://inventory/crafting_screen.tscn" id="crafting"]
+[ext_resource type="PackedScene" path="res://inventory/build_menu.tscn" id="build_menu"]
+[ext_resource type="Script" path="res://world/animals.gd" id="animals"]
+[ext_resource type="Script" path="res://world/ropes.gd" id="ropes"]
 [ext_resource type="Script" path="res://world/breaker.gd" id="breaker"]
 [ext_resource type="Script" path="res://world/builder.gd" id="builder"]
 [ext_resource type="Script" path="res://world/drops.gd" id="drops"]
@@ -75,6 +78,14 @@ volume_db = -14.0
 y_sort_enabled = true
 script = ExtResource("crates")
 
+[node name="Animals" type="Node2D" parent="."]
+y_sort_enabled = true
+script = ExtResource("animals")
+
+[node name="Ropes" type="Node2D" parent="."]
+z_index = 1
+script = ExtResource("ropes")
+
 [node name="Drops" type="Node2D" parent="."]
 y_sort_enabled = true
 script = ExtResource("drops")
@@ -126,6 +137,8 @@ script = ExtResource("builder")
 [node name="InventoryScreen" parent="." instance=ExtResource("inventory")]
 
 [node name="CraftingScreen" parent="." instance=ExtResource("crafting")]
+
+[node name="BuildMenu" parent="." instance=ExtResource("build_menu")]
 
 [node name="PauseMenu" parent="." instance=ExtResource("pause_menu")]
 

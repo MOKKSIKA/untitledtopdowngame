@@ -7,6 +7,8 @@ const ICONS := "res://assets/sprites/items/"
 const ITEMS := {
 	"blueberry": preload(ICONS + "food/blueberryitem.png"),
 	"raspberry": preload(ICONS + "food/raspberryitem.png"),
+	"steak": preload(ICONS + "food/steak.png"),
+	"cooked steak": preload(ICONS + "food/cookedsteak.png"),
 	"wood": preload(ICONS + "materials/wooditem.png"),
 	"rye": preload(ICONS + "food/ryeitem.png"),
 	"flax": preload(ICONS + "materials/flaxitem.png"),
@@ -31,8 +33,24 @@ const ITEMS := {
 	"clay": preload(ICONS + "minerals/clay_icon.png"),
 	"crate": preload("res://inventory/crate.tres"),
 	"map": preload(ICONS + "materials/map.png"),
+	"stone chisel": preload(ICONS + "tools/stonechisel.png"),  # temporary picture
+	"stone anvil": preload(ICONS + "minerals/stoneanvil.png"),
+	"copper shears": preload(ICONS + "tools/coppersheers.png"),
+	"leash": preload(ICONS + "tools/leash.png"),
+	"wool": preload(ICONS + "materials/woolitem.png"),
+	"cloth": preload(ICONS + "materials/clothitem.png"),
+	"blueprint": preload(ICONS + "materials/permablueprint.png"),
+	"flint and pyrite": preload(ICONS + "tools/flintandpyrite.png"),
+	"charcoal": preload(ICONS + "fuel/charcoal.png"),
+	"copper ingot": preload(ICONS + "ingots/metalingots/copperingot.png"),
+	"tin ingot": preload(ICONS + "ingots/metalingots/tiningot.png"),
+	"bronze ingot": preload(ICONS + "ingots/alloyingots/bronzeingot.png"),
+	"crafting table": preload("res://inventory/crafting_table.tres"),
+	"campfire": preload("res://inventory/campfire.tres"),
+	"crucible": preload("res://assets/sprites/world/workbenches/crucible.png"),
+	"mold": preload("res://inventory/mold.tres"),
 }
-const RECIPES := {  # made at a crafting stump
+const RECIPES := {  # made at a crafting table, some also at a stump, or at an anvil
 	"rope": {"flax": 3, "stone": 1},
 	"flax paper": {"flax": 9},
 	"primitive blueprint sheet": {"flax paper": 3},
@@ -42,11 +60,21 @@ const RECIPES := {  # made at a crafting stump
 	"stone shovel": {"stone": 3, "wood": 2, "flax": 1},
 	"crate": {"wood": 8},
 	"map": {"flax paper": 3, "rope": 1},  # for the map tab, see map_page.gd
+	"flint and pyrite": {"flint": 1, "pyrite": 1},
+	"cloth": {"wool": 2},
+	"leash": {"rope": 2},
+	"stone chisel": {"stone": 1, "flint": 1, "wood": 1},
+	"copper shears": {"copper ingot": 2},
+	"blueprint": {"cloth": 3, "primitive blueprint sheet": 1, "rope": 1, "copper ingot": 1},
 }
+const STUMP_RECIPES := [
+	"rope", "flax paper", "flint knife", "obsidian knife", "stone hammer", "stone shovel", "primitive blueprint sheet", "leash",
+]
+const ANVIL_RECIPES := ["copper shears"]
 const RECIPE_GROUPS := {  # tabs of the crafting screen, every recipe is in one of them
-	"Materials": ["rope", "flax paper"],
-	"Tools": ["flint knife", "obsidian knife", "stone hammer", "stone shovel", "map"],
-	"Building": ["primitive blueprint sheet", "crate"],
+	"Materials": ["rope", "flax paper", "cloth", "leash"],
+	"Tools": ["flint knife", "obsidian knife", "stone hammer", "stone shovel", "stone chisel", "copper shears", "flint and pyrite", "map"],
+	"Building": ["primitive blueprint sheet", "blueprint", "crate"],
 }
 const STACK := 20  # most of one item in a slot, except tools
 const SLOTS := [8, 16, 24, 32]  # per level
@@ -150,7 +178,7 @@ func can_upgrade() -> bool:
 func upgrade() -> void:
 	if not can_upgrade():
 		return
-	_pay(upgrade_cost())
+	pay(upgrade_cost())
 	level += 1
 	slots.resize(SLOTS[level])
 	changed.emit()
@@ -161,7 +189,7 @@ func craft(item: String) -> bool:
 	if not can_pay(RECIPES[item]):
 		return false
 	var before := slots.duplicate(true)
-	_pay(RECIPES[item])
+	pay(RECIPES[item])
 	if add(item):
 		return true
 	slots = before
@@ -178,7 +206,7 @@ func describe(cost: Dictionary) -> String:
 	return ",  ".join(cost.keys().map(func(item): return "%s %d/%d" % [item.capitalize(), count(item), cost[item]]))
 
 
-func _pay(cost: Dictionary) -> void:
+func pay(cost: Dictionary) -> void:
 	for item in cost:
 		var left: int = cost[item]
 		for i in range(slots.size() - 1, -1, -1):

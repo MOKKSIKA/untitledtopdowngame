@@ -2,7 +2,7 @@
 
 Top-down 2D survival game. Godot 4.7.2, GDScript only, mobile renderer. Written on 2026-12-30 for whoever works on this next, person or AI.
 
-**Status:** everything listed under "What works" is in the game. 19 of the 20 test files passed on the current code. The 20th, `settings_test.gd`, was last run in an earlier work session; it needs a real window and goes fullscreen for a moment.
+**Status:** everything listed under "What works" is in the game. 22 of the 23 test files passed on the current code. The 23rd, `settings_test.gd`, was last run in an earlier work session; it needs a real window and goes fullscreen for a moment.
 
 **Backup:** the project is in git, with a public copy at https://github.com/MOKKSIKA/untitledtopdowngame. Push after each work session.
 
@@ -20,8 +20,8 @@ Top-down 2D survival game. Godot 4.7.2, GDScript only, mobile renderer. Written 
 | Action | Control |
 |---|---|
 | Walk, 8 directions | WASD |
-| Hit or break; place a house or crate | left mouse button |
-| Pick berries, make a crafting stump, craft, open doors and crates, switch building | right mouse button |
+| Hit or break, hunt; place a house, crate or workbench | left mouse button |
+| Pick berries, make a crafting stump, craft, use workbenches, shear sheep, open doors and crates, choose what to build with a blueprint | right mouse button |
 | Eat the selected food | right mouse button |
 | Inventory | E |
 | Choose a hotbar slot | 1–8, mouse wheel or click |
@@ -33,15 +33,39 @@ Top-down 2D survival game. Godot 4.7.2, GDScript only, mobile renderer. Written 
 - Digging with the shovel gives clay. It uncovers soil, or wet sand under dry sand. Stone cannot be dug.
 - Items lie on the ground, slide together into stacks and fly to her when she is close.
 - The inventory has 8 slots, which are the hotbar, and a grid with 24 more that are bought 8 at a time. Their locks break open.
-- The first tab is the inventory, the second one the map. A map item put into its slot is used up and unlocks it. It shows where she has been, also before that. The other 2 tabs show empty pages, and the gear slots around the character are only a picture so far.
-- 9 recipes in 3 tabs: rope, flax paper, blueprint sheet, two knives, hammer, shovel, map, crate.
+- The first tab is the inventory, the second one the map. A map item put into its slot is used up and unlocks it. It shows where she has been, also before that, about 3 screens around her. Wheel or buttons zoom, dragging looks around, and houses appear when zoomed in.
+- Right-clicking the map sets a waypoint with the chosen icon, or removes one. The flags in `assets/sprites/ui/map/waypoints.png` are stand-ins that the user will draw over: 16x16 each, side by side, a wider picture gives more. Waypoints have no names and do not show outside the map.
+- The other 2 tabs show empty pages, and the gear slots around the character are only a picture so far.
+- 12 recipes in 3 tabs. The stump has the 7 basic ones, the crafting table has all of them.
+
+### Blueprints
+- Everything built with one is paid with materials when it is placed. Right-click with it in hand opens the choice, a row of pictures at the bottom.
+- The primitive one (flax paper) builds the 4 workbenches and is used up. The blue one is never used up, builds the houses too, and has its groups as tabs on the right. It takes cloth, rope, a primitive one and a copper ingot.
+- What can be built and what it costs is at the top of `world/builder.gd`. The costs are guesses.
+
+### Animals
+- 19 kinds that live in fitting biomes, always at the same places of a world. Their behaviour is a table at the top of `world/animal.gd`: shy ones run, hunters chase others, curious ones come to look at her. They cannot hurt her or each other.
+- 15 kinds can be hunted and leave steaks, more for larger ones. Another animal is at that place after 1200 seconds. Raccoon, fox, frog and squirrel cannot be hunted.
+- `world/ropes.gd`: a leash (2 rope) makes any animal follow her, a right click takes it off again, and it slips off beyond 160 pixels. A rope goes from a boulder or limestone to a cow or ox, which then pulls it; a right click on the rock cancels or unties. Ropes and leashes are given back.
+- A rock with a rope on it is taken out of the world and becomes a loose one in `crate.gd` ("boulder 1" and so on), saved with the crates. Animals she put a leash on are saved under "kept" and stay where she leaves them.
+- A stone chisel (stone, flint, wood) carves a boulder into a stone anvil and is not used up. Copper shears (2 copper ingots) are made only at the anvil and give 4-5 wool instead of 2-3. `stonechisel.png` is a temporary picture.
+- They have one picture each and bounce a little. The user will draw animations; only the duck has them. Its sound is not in the project yet, and hitting an animal is silent.
+- A knife shears a sheep: 2 or 3 wool, back after 600 seconds. Cloth takes 2 wool.
+
+### Workbenches
+- Crafting table, campfire, crucible and mold. Each needs a blueprint (the user wants that; only the crafting stump does not). They give everything back when broken.
+- They have no screens: right-click with the right thing in hand. Pointing at one says what it needs.
+- Campfire: up to 10 wood, lit with flint and pyrite, 15 seconds per wood, makes charcoal. The grey pile is the ash with the charcoal. Up to 5 steaks cook on it, 10 seconds each.
+- Crucible: malachite makes copper, cassiterite tin, both together bronze (ingots work too, for bronze). One charcoal melts it in 20 seconds. It pours by itself into an empty mold on the tile right below it, and waits when there is none.
+- Mold: fills and cools in about 12 seconds, then gives one ingot.
+- They keep working while she is away, but not while the game is closed.
 
 ### Hunger
-- A full bar lasts 20 minutes of play. Berries fill 10%, rye 15%.
+- A full bar lasts 20 minutes of play. Berries and raw steak fill 10%, rye 15%, cooked steak 40%.
 - At zero she faints and wakes at the world's starting point with half a bar. She keeps her things.
 
 ### Houses and crates
-- 8 house designs, placed with a blueprint sheet. They cannot be broken; the user wants it that way.
+- 8 house designs, built with the blue blueprint. They cannot be broken; the user wants it that way.
 - Right-click the door to go in, walk down to leave. All houses share one interior style, in three widths.
 - Crates hold 16 stacks, stand indoors or outdoors, and give everything back when broken.
 
@@ -78,18 +102,18 @@ The last lesson about tests: a script error can stop a test halfway and it still
 - Only tried on this Windows PC. No exported build has been made.
 
 **Limits in the game**
-- While a blueprint sheet or crate is selected, you cannot chop, pick berries or craft. With a sheet you also cannot open doors.
-- A house put in the wrong place stays there, and the sheet is gone.
+- While a blueprint, crate or workbench is selected, you cannot chop, pick berries or craft. With a blueprint you also cannot open doors.
+- A house put in the wrong place stays there, and the materials are gone.
 - If you quit inside a house, you start in front of its door.
 - Dark items and crates are hard to see on the dark indoor floor.
-- Walking on stone uses the soil sound. Placing things, crafting, eating and picking up items are silent.
+- Walking on stone uses the soil sound. Placing things, crafting, eating, picking up items, the campfire and the crucible are silent.
 - Every house has the same room, whatever it looks like outside.
 
 **Unfinished**
 - The Coop button is disabled; nothing is behind it.
-- Rope, clay and the ores have little or no use yet. There is no health, danger or day and night.
-- Animals, clothes, hair, beds, workbenches and the male character have folders or art, but are not in the game.
-- Temporary pictures: `ropeitem.png`, `flaxpaperitem.png` and `blueprintitem.png` in `assets/sprites/items/materials`. Salt uses the picture of its rock.
+- Ingots are only used for the blue blueprint, there are no metal tools. Nor have quartz, sulfur, salt and limestone. There is no health, danger or day and night.
+- Clothes, hair, beds and the male character have folders or art, but are not in the game.
+- Temporary pictures: `ropeitem.png`, `flaxpaperitem.png` and `blueprintitem.png` in `assets/sprites/items/materials`, and the waypoint flags. Salt uses the picture of its rock.
 - `node_2d.tscn` is an empty scene that nothing uses.
 
 ## Where things are
@@ -102,14 +126,17 @@ The last lesson about tests: a script error can stop a test halfway and it still
 | `world/world.gd` | Shows chunks; digging, building, regrowing |
 | `world/objects.gd` | Trees, rocks and plants of one chunk |
 | `world/breaker.gd` | What the mouse points at, hitting and right-clicking; hp and drops of everything |
-| `world/builder.gd` | Preview and placing of houses and crates |
+| `world/builder.gd` | Preview and placing of houses, crates and workbenches |
+| `world/animals.gd`, `world/animal.gd` | Which animals live where, wool; what each one does |
+| `inventory/build_menu.gd` | Choice of what to build |
 | `world/room.gd` | House interiors |
-| `world/crate.gd`, `world/crates.gd` | Crates |
+| `world/crate.gd`, `world/crates.gd` | Crates and workbenches: sizes, placing, saving |
+| `world/bench.gd` | What the workbenches do |
 | `world/drops.gd` | Items on the ground |
 | `player/hunger.gd` | Hunger, food, fainting |
 | `inventory/inventory.gd` | Items, recipes, slots |
 | `inventory/inventory_screen.gd` | Hotbar, inventory and crate screen |
-| `inventory/map_page.gd` | Map tab, and where she has been |
+| `inventory/map_page.gd` | Map tab, waypoints, and where she has been |
 | `inventory/lock.gd` | Lock on a slot and how it opens |
 | `menu/` | Menus, settings, world files, saving message |
 
@@ -146,7 +173,7 @@ These are the opinions of Claude, the AI that wrote most of this code. Not facts
 
 1. **Commit and push often.** The GitHub copy only protects what has been pushed, art included.
 2. **The game needs more reasons to do things.** Hunger is the first one. Play with it for a while and tune the numbers before adding another.
-3. **After that, use what is already drawn.** Beds that set where you start, clothes and hair for the character, then animals. The character still walks around bald and in underwear, and it is the first thing anyone sees.
+3. **After that, use what is already drawn.** Beds that set where you start, clothes and hair for the character. The character still walks around bald and in underwear, and it is the first thing anyone sees.
 4. **Do not start on co-op yet.** The code assumes one player almost everywhere: chunks, fading, the mouse, interiors. If co-op really matters, decide soon, because every new feature makes it more expensive.
 5. **Decide on the world generator before players have long saves.** Changes to it reshape existing worlds.
 6. **Let a house be undone for a few seconds.** Unbreakable is fine, but one wrong click should not be permanent.

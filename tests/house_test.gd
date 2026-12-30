@@ -52,7 +52,8 @@ func _initialize() -> void:
 	_check("the world is hidden, and its time goes on", main.terrain.shown.values().all(func(chunk): return not chunk.visible) and main.terrain.clock > clock)
 	main.player._step()
 	_check("wooden floor sounds like wood", main.player.footstep.stream in main.player.STEPS["wood"])
-	main.inventory.add("primitive blueprint sheet")
+	main.inventory.add("blueprint")
+	main.builder.chosen["blueprint"] = "small stone house"
 	main.inventory_screen._select(0)
 	await _frames(3)
 	_check("no building indoors", not main.builder.visible)
