@@ -89,12 +89,52 @@ func _test_game() -> void:
 
 	var screen: Control = current_scene.inventory_screen.screen
 	await _press("inventory")
-	_check("E opens the inventory", screen.visible and not current_scene.inventory_screen.hotbar.visible and current_scene.inventory_screen.grid.get_child_count() == 8)
+	var view: CanvasLayer = current_scene.inventory_screen
+	_check("E opens the inventory, with the hotbar under it", screen.visible and view.hotbar.visible and view.grid.get_child_count() == 24)
+	_check("slots that are not bought yet are locked", _locked(view) == 24)
 	for i in 5:
 		current_scene.inventory.add("flax")
 	current_scene.inventory_screen.upgrade_button.pressed.emit()
 	await _frames(2)
-	_check("the button upgrades it", current_scene.inventory_screen.grid.get_child_count() == 16)
+	_check("the button upgrades it", current_scene.inventory.slots.size() == 16 and _locked(view) == 16)
+	var opening := range(8, 32).filter(func(i): return view._lock(i).is_opening())
+	_check("the locks of the new slots break open", opening == range(8, 16))
+	view.close()
+	await create_timer(2.8).timeout
+	await _press("inventory")
+	_check("and are gone afterwards, the others stay", range(8, 32).filter(func(i): return view._lock(i).visible) == range(16, 32))
+
+	# With the mouse.
+	var slots: Array = current_scene.inventory.slots
+	slots.fill(null)
+	slots[0] = ["flint", 3]
+	view._refresh()
+	await _drag(view.hotbar.get_child(0), view.grid.get_child(2))
+	_check("things can be dragged from the hotbar to the grid", slots[0] == null and slots[10] == ["flint", 3])
+	await _drag(view.grid.get_child(2), view.grid.get_child(20))
+	_check("not onto a locked slot", slots[10] == ["flint", 3])
+	await _drag(view.grid.get_child(2), view.hotbar.get_child(5))
+	_check("and back to the hotbar", slots[5] == ["flint", 3] and slots[10] == null)
+	await _mouse(view.hotbar.get_child(5), MOUSE_BUTTON_LEFT, true)
+	await _mouse(view.hotbar.get_child(5), MOUSE_BUTTON_LEFT, false)
+	_check("a click on the hotbar selects", view.selected == 5)
+	await _mouse(view.hotbar.get_child(5), MOUSE_BUTTON_RIGHT, true)
+	await _mouse(view.hotbar.get_child(5), MOUSE_BUTTON_RIGHT, false)
+	_check("a right click drops one", slots[5] == ["flint", 2] and current_scene.drops.list.size() == 1)
+	current_scene.drops.remove(current_scene.drops.list[0])
+	var first: Control = view.get_node("%Tabs").get_child(0)
+	var tab: Control = view.get_node("%Tabs").get_child(1)
+	_check("the first tab is the inventory", first.button_pressed and view.grid.is_visible_in_tree())
+	await _mouse(tab, MOUSE_BUTTON_LEFT, true)
+	await _mouse(tab, MOUSE_BUTTON_LEFT, false)
+	_check("a tab shows its page", view.get_node("%Page").visible and not view.grid.is_visible_in_tree())
+	await _mouse(first, MOUSE_BUTTON_LEFT, true)
+	await _mouse(first, MOUSE_BUTTON_LEFT, false)
+	_check("and the first one goes back", not view.get_node("%Page").visible and view.grid.is_visible_in_tree())
+	tab.button_pressed = true
+	view.close()
+	await _press("inventory")
+	_check("it opens on the inventory again", view.grid.is_visible_in_tree() and first.button_pressed and not tab.button_pressed)
 	await _press("ui_cancel")
 	_check("Esc closes it without pausing", not screen.visible and not paused)
 	await _press("ui_cancel")
@@ -154,6 +194,33 @@ func _test_game() -> void:
 	world = current_scene.terrain
 	_check("older and odd saves load", world.picked.size() == 2 and world.picked[tile] == 0.0 and world.picked[Vector2i(5, 0)] == INF)
 	await _leave()
+
+
+func _locked(view: CanvasLayer) -> int:
+	return view.grid.get_children().filter(func(box): return box.tooltip_text == "Locked").size()
+
+
+func _drag(from: Control, to: Control) -> void:
+	await _mouse(from, MOUSE_BUTTON_LEFT, true)
+	await _mouse(to, MOUSE_BUTTON_NONE, true)
+	await _mouse(to, MOUSE_BUTTON_LEFT, false)
+
+
+# Moves the mouse to the middle of something, and presses or lets go of a button there.
+func _mouse(over: Control, button: MouseButton, pressed: bool) -> void:
+	var move := InputEventMouseMotion.new()
+	move.position = root.get_final_transform() * over.get_global_rect().get_center()
+	move.relative = Vector2(50, 50)
+	move.button_mask = MOUSE_BUTTON_MASK_LEFT if button == MOUSE_BUTTON_NONE or not pressed else 0
+	Input.parse_input_event(move)
+	await _frames(2)
+	if button != MOUSE_BUTTON_NONE:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		event.position = move.position
+		Input.parse_input_event(event)
+		await _frames(2)
 
 
 # A plant or stone away from the player.

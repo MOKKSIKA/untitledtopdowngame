@@ -2,7 +2,7 @@
 
 Top-down 2D survival game. Godot 4.7.2, GDScript only, mobile renderer. Written on 2026-12-30 for whoever works on this next, person or AI.
 
-**Status:** everything listed under "What works" is in the game. 17 of the 18 test files passed on the current code. The 18th, `settings_test.gd`, was last run in an earlier work session; it needs a real window and goes fullscreen for a moment.
+**Status:** everything listed under "What works" is in the game. 19 of the 20 test files passed on the current code. The 20th, `settings_test.gd`, was last run in an earlier work session; it needs a real window and goes fullscreen for a moment.
 
 **Backup:** the project is in git, with a public copy at https://github.com/MOKKSIKA/untitledtopdowngame. Push after each work session.
 
@@ -22,6 +22,7 @@ Top-down 2D survival game. Godot 4.7.2, GDScript only, mobile renderer. Written 
 | Walk, 8 directions | WASD |
 | Hit or break; place a house or crate | left mouse button |
 | Pick berries, make a crafting stump, craft, open doors and crates, switch building | right mouse button |
+| Eat the selected food | right mouse button |
 | Inventory | E |
 | Choose a hotbar slot | 1–8, mouse wheel or click |
 | Pause | Esc |
@@ -31,8 +32,13 @@ Top-down 2D survival game. Godot 4.7.2, GDScript only, mobile renderer. Written 
 - Plants, trees and berries grow back after 600 seconds of play. Stones do not.
 - Digging with the shovel gives clay. It uncovers soil, or wet sand under dry sand. Stone cannot be dug.
 - Items lie on the ground, slide together into stacks and fly to her when she is close.
-- The inventory has 8 slots and can be upgraded to 32.
-- 8 recipes in 3 tabs: rope, flax paper, blueprint sheet, two knives, hammer, shovel, crate.
+- The inventory has 8 slots, which are the hotbar, and a grid with 24 more that are bought 8 at a time. Their locks break open.
+- The first tab is the inventory, the second one the map. A map item put into its slot is used up and unlocks it. It shows where she has been, also before that. The other 2 tabs show empty pages, and the gear slots around the character are only a picture so far.
+- 9 recipes in 3 tabs: rope, flax paper, blueprint sheet, two knives, hammer, shovel, map, crate.
+
+### Hunger
+- A full bar lasts 20 minutes of play. Berries fill 10%, rye 15%.
+- At zero she faints and wakes at the world's starting point with half a bar. She keeps her things.
 
 ### Houses and crates
 - 8 house designs, placed with a blueprint sheet. They cannot be broken; the user wants it that way.
@@ -76,12 +82,12 @@ The last lesson about tests: a script error can stop a test halfway and it still
 - A house put in the wrong place stays there, and the sheet is gone.
 - If you quit inside a house, you start in front of its door.
 - Dark items and crates are hard to see on the dark indoor floor.
-- Walking on stone uses the soil sound. Placing things, crafting and picking up items are silent.
+- Walking on stone uses the soil sound. Placing things, crafting, eating and picking up items are silent.
 - Every house has the same room, whatever it looks like outside.
 
 **Unfinished**
 - The Coop button is disabled; nothing is behind it.
-- Food, rope, clay and the ores have little or no use yet. There is no hunger, health, danger or day and night.
+- Rope, clay and the ores have little or no use yet. There is no health, danger or day and night.
 - Animals, clothes, hair, beds, workbenches and the male character have folders or art, but are not in the game.
 - Temporary pictures: `ropeitem.png`, `flaxpaperitem.png` and `blueprintitem.png` in `assets/sprites/items/materials`. Salt uses the picture of its rock.
 - `node_2d.tscn` is an empty scene that nothing uses.
@@ -100,7 +106,11 @@ The last lesson about tests: a script error can stop a test halfway and it still
 | `world/room.gd` | House interiors |
 | `world/crate.gd`, `world/crates.gd` | Crates |
 | `world/drops.gd` | Items on the ground |
+| `player/hunger.gd` | Hunger, food, fainting |
 | `inventory/inventory.gd` | Items, recipes, slots |
+| `inventory/inventory_screen.gd` | Hotbar, inventory and crate screen |
+| `inventory/map_page.gd` | Map tab, and where she has been |
+| `inventory/lock.gd` | Lock on a slot and how it opens |
 | `menu/` | Menus, settings, world files, saving message |
 
 Numbers worth tuning are constants at the top of each file.
@@ -120,7 +130,7 @@ godot --headless --path . --script res://tests/crate_test.gd
 - They use their own folders and never touch real worlds.
 - `house_test.gd` is much faster with `--fixed-fps 60`.
 - `settings_test.gd` needs a real window, so no `--headless`.
-- "Parse JSON failed" in the pause and worlds tests is expected. They load a damaged file on purpose.
+- "Parse JSON failed" in the pause and worlds tests and the `decompress` error in the map test are expected. They load damaged files on purpose.
 
 ## Working with the user
 
@@ -135,7 +145,7 @@ godot --headless --path . --script res://tests/crate_test.gd
 These are the opinions of Claude, the AI that wrote most of this code. Not facts, and not things the user asked for.
 
 1. **Commit and push often.** The GitHub copy only protects what has been pushed, art included.
-2. **The game needs a reason to do things.** Gathering, crafting and building feel complete, but nothing pushes back. I would add hunger next: berries and rye get a purpose, and it is small.
+2. **The game needs more reasons to do things.** Hunger is the first one. Play with it for a while and tune the numbers before adding another.
 3. **After that, use what is already drawn.** Beds that set where you start, clothes and hair for the character, then animals. The character still walks around bald and in underwear, and it is the first thing anyone sees.
 4. **Do not start on co-op yet.** The code assumes one player almost everywhere: chunks, fading, the mouse, interiors. If co-op really matters, decide soon, because every new feature makes it more expensive.
 5. **Decide on the world generator before players have long saves.** Changes to it reshape existing worlds.

@@ -19,6 +19,7 @@ var autosave := Timer.new()
 @onready var room := $Room
 @onready var crates := $Crates
 @onready var save_note := $SaveNote
+@onready var hunger := $Hunger
 
 
 func _ready() -> void:
@@ -30,7 +31,7 @@ func _ready() -> void:
 	if saved is Array and saved.size() == 2 and saved[0] is float and saved[1] is float:
 		player.position = Vector2(saved[0], saved[1])
 	else:
-		player.position = (Vector2(terrain.generator.find_spawn()) + Vector2(0.5, 0.5)) * terrain.TILE
+		player.position = _middle(terrain.generator.find_spawn())
 	if world:
 		inventory.load_data(world.get("inventory"))
 		if world.get("time") is float:
@@ -40,7 +41,12 @@ func _ready() -> void:
 		_load_dug(world.get("dug"))
 		drops.load_data(world.get("drops"))
 		crates.load_data(world.get("crates"))
+		if world.get("hunger") is float:
+			hunger.value = world.hunger
 	inventory_screen.setup(inventory)
+	inventory_screen.map_page.setup(terrain, player, inventory_screen._new_slot())
+	if world:
+		inventory_screen.map_page.load_data(world.get("map"))
 	inventory_screen.thrown.connect(drops.throw)
 	terrain.load_now()
 	autosave.timeout.connect(save_and_tell)
@@ -82,6 +88,27 @@ func _load_dug(entries: Variant) -> void:
 
 func is_screen_open() -> bool:
 	return inventory_screen.screen.visible or crafting_screen.visible
+
+
+## Puts her where the world began, or as close as possible if something was built there.
+func return_to_start() -> void:
+	if room.is_inside():
+		room.leave()
+		room.door.stop()
+	breaker.target = {}
+	var start: Vector2i = terrain.generator.find_spawn()
+	player.position = _middle(start)
+	terrain.load_now()
+	for distance in terrain.Generator.CHUNK:
+		for y in range(-distance, distance + 1):
+			for x in range(-distance, distance + 1):
+				if maxi(absi(x), absi(y)) == distance and terrain.is_free(start + Vector2i(x, y)):
+					player.position = _middle(start + Vector2i(x, y))
+					return
+
+
+func _middle(tile: Vector2i) -> Vector2:
+	return (Vector2(tile) + Vector2(0.5, 0.5)) * terrain.TILE
 
 
 func _tile(number: float) -> Vector2i:
@@ -130,6 +157,8 @@ func _save() -> bool:
 	world["dug"] = terrain.dug.keys().map(func(tile): return tile.x + tile.y * terrain.Generator.SIZE)
 	world["drops"] = drops.to_data()
 	world["crates"] = crates.to_data()
+	world["hunger"] = hunger.value
+	world["map"] = inventory_screen.map_page.to_data()
 	return _write_world()
 
 

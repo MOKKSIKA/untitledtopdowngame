@@ -65,11 +65,11 @@ func _initialize() -> void:
 	var screen: CanvasLayer = main.inventory_screen
 	_check("a right click opens it", screen.crate == main.crates.get_child(0).inventory and screen.get_node("%Crate").visible and screen.crate_grid.get_child_count() == 16)
 	main.inventory.slots[3] = ["flax", 12]
-	screen._drop_on(Vector2.ZERO, screen._drag_from(Vector2.ZERO, screen.grid, 3), screen.crate_grid, 5)
+	screen._drop_on(Vector2.ZERO, screen._drag_from(Vector2.ZERO, screen.hotbar, 3), screen.crate_grid, 5)
 	_check("things can be dragged into it", screen.crate.slots[5] == ["flax", 12] and main.inventory.slots[3] == null)
 	_right_click(screen, screen.crate_grid, 5, false)
 	_check("a right click takes one out", main.inventory.count("flax") == 1 and screen.crate.count("flax") == 11)
-	_right_click(screen, screen.grid, main.inventory.slots.find(["flax", 1]), true)
+	_right_click(screen, screen.hotbar, main.inventory.slots.find(["flax", 1]), true)
 	_check("and with Shift all of them back", main.inventory.count("flax") == 0 and screen.crate.count("flax") == 12 and main.drops.list.is_empty())
 	main.player.position.x -= 80
 	for i in 3:
@@ -126,7 +126,7 @@ func _middle(tile: Vector2i) -> Vector2:
 	return Vector2(tile) * 16 + Vector2(8, 8)
 
 
-func _right_click(screen: CanvasLayer, boxes: GridContainer, slot: int, shift: bool) -> void:
+func _right_click(screen: CanvasLayer, boxes: Container, slot: int, shift: bool) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_RIGHT
 	event.pressed = true

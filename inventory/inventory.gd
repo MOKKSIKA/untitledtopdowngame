@@ -30,6 +30,7 @@ const ITEMS := {
 	"stone shovel": preload(ICONS + "tools/stoneshovel.png"),
 	"clay": preload(ICONS + "minerals/clay_icon.png"),
 	"crate": preload("res://inventory/crate.tres"),
+	"map": preload(ICONS + "materials/map.png"),
 }
 const RECIPES := {  # made at a crafting stump
 	"rope": {"flax": 3, "stone": 1},
@@ -40,10 +41,11 @@ const RECIPES := {  # made at a crafting stump
 	"stone hammer": {"stone": 3, "wood": 2, "flax": 1},
 	"stone shovel": {"stone": 3, "wood": 2, "flax": 1},
 	"crate": {"wood": 8},
+	"map": {"flax paper": 3, "rope": 1},  # for the map tab, see map_page.gd
 }
 const RECIPE_GROUPS := {  # tabs of the crafting screen, every recipe is in one of them
 	"Materials": ["rope", "flax paper"],
-	"Tools": ["flint knife", "obsidian knife", "stone hammer", "stone shovel"],
+	"Tools": ["flint knife", "obsidian knife", "stone hammer", "stone shovel", "map"],
 	"Building": ["primitive blueprint sheet", "crate"],
 }
 const STACK := 20  # most of one item in a slot, except tools

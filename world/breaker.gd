@@ -171,9 +171,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func interact() -> void:
-	if target.is_empty():
+	if main.is_screen_open():
 		return
-	if target.type == "crafting stump":
+	if target.is_empty():
+		main.hunger.eat()
+	elif target.type == "crafting stump":
 		main.crafting_screen.open(main.terrain.target_rect(target).get_center())
 	elif target.type == "crate":
 		main.crates.open(target.crate)
@@ -191,6 +193,8 @@ func interact() -> void:
 	elif _can_make_crafting():
 		main.inventory.remove_from(main.inventory_screen.selected, 1)
 		main.terrain.make_crafting(target)
+	else:
+		main.hunger.eat()
 
 
 func _can_make_crafting() -> bool:

@@ -1,29 +1,29 @@
-[gd_resource type="TileSet" format=3]
+[gd_resource type="TileSet" format=3 uid="uid://c1pv6eugjo70w"]
 
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/plants/birchtreespritesheet.png" id="0"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/plants/oaktree spritesheet.png" id="1"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/plants/pinetreespritesheet.png" id="2"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/plants/redwoodtileset.png" id="3"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/plants/sprucespritesheet.png" id="4"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/plants/willowtreespritesheet.png" id="5"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/plants/blueberrybush.png" id="6"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/plants/rasberrybush.png" id="7"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/plants/flax.png" id="8"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/plants/rye.png" id="9"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/minerals/flint.png" id="10"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/minerals/largerock.png" id="11"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/minerals/limestone.png" id="12"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/minerals/salt.png" id="13"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/minerals/stone.png" id="14"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/minerals/ores/cassiteriteore.png" id="15"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/minerals/ores/malachite.png" id="16"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/minerals/ores/obsidian.png" id="17"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/minerals/ores/pyriteore.png" id="18"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/minerals/ores/quartz.png" id="19"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/minerals/ores/sulfurore.png" id="20"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/workbenches/craftstump.png" id="21"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/buildings/hayhousetype1.png" id="22"]
-[ext_resource type="Texture2D" path="res://assets/sprites/world/buildings/hayhousetype2.png" id="23"]
+[ext_resource type="Texture2D" uid="uid://ckjjnratqap7a" path="res://assets/sprites/world/resources/plants/birchtreespritesheet.png" id="0"]
+[ext_resource type="Texture2D" uid="uid://b58fpsus8mjeh" path="res://assets/sprites/world/resources/plants/oaktree spritesheet.png" id="1"]
+[ext_resource type="Texture2D" uid="uid://burh7byo06bto" path="res://assets/sprites/world/resources/plants/pinetreespritesheet.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://c1qvs5gwhktpa" path="res://assets/sprites/world/resources/plants/redwoodtileset.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://cpavsxmvj73rj" path="res://assets/sprites/world/resources/plants/sprucespritesheet.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://dwelk1dhdmhq4" path="res://assets/sprites/world/resources/plants/willowtreespritesheet.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://hs5tsbs5r6mg" path="res://assets/sprites/world/resources/plants/blueberrybush.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://jj51jkpqiwk" path="res://assets/sprites/world/resources/plants/rasberrybush.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://b3r751xcp6a4x" path="res://assets/sprites/world/resources/plants/flax.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://canktr1pqj780" path="res://assets/sprites/world/resources/plants/rye.png" id="9"]
+[ext_resource type="Texture2D" uid="uid://bokppkfnkpmd6" path="res://assets/sprites/world/resources/minerals/flint.png" id="10"]
+[ext_resource type="Texture2D" uid="uid://5fbiqiqjkked" path="res://assets/sprites/world/resources/minerals/largerock.png" id="11"]
+[ext_resource type="Texture2D" uid="uid://bo8fl0ekor8s8" path="res://assets/sprites/world/resources/minerals/limestone.png" id="12"]
+[ext_resource type="Texture2D" uid="uid://chxnmdw3imqcd" path="res://assets/sprites/world/resources/minerals/salt.png" id="13"]
+[ext_resource type="Texture2D" uid="uid://vpdaarffs3ts" path="res://assets/sprites/world/resources/minerals/stone.png" id="14"]
+[ext_resource type="Texture2D" uid="uid://b531vhpvcig7b" path="res://assets/sprites/world/resources/minerals/ores/cassiteriteore.png" id="15"]
+[ext_resource type="Texture2D" uid="uid://c0v725eygnqbc" path="res://assets/sprites/world/resources/minerals/ores/malachite.png" id="16"]
+[ext_resource type="Texture2D" uid="uid://csfj2hq2x0uf6" path="res://assets/sprites/world/resources/minerals/ores/obsidian.png" id="17"]
+[ext_resource type="Texture2D" uid="uid://dvv6hl2yk48dk" path="res://assets/sprites/world/resources/minerals/ores/pyriteore.png" id="18"]
+[ext_resource type="Texture2D" uid="uid://c35u78gmkjehs" path="res://assets/sprites/world/resources/minerals/ores/quartz.png" id="19"]
+[ext_resource type="Texture2D" uid="uid://bhck5e5myu06x" path="res://assets/sprites/world/resources/minerals/ores/sulfurore.png" id="20"]
+[ext_resource type="Texture2D" uid="uid://udpkcv5l55jh" path="res://assets/sprites/world/workbenches/craftstump.png" id="21"]
+[ext_resource type="Texture2D" uid="uid://c4yanfo3vmtrc" path="res://assets/sprites/world/buildings/hayhousetype1.png" id="22"]
+[ext_resource type="Texture2D" uid="uid://dsks7mjjr8ex1" path="res://assets/sprites/world/buildings/hayhousetype2.png" id="23"]
 
 [sub_resource type="TileSetAtlasSource" id="s0"]
 resource_name = "birch"
@@ -115,6 +115,164 @@ texture = ExtResource("1")
 0:5/0/physics_layer_0/polygon_0/points = PackedVector2Array(-6.4, 1, 6.4, 1, 6.4, 7, -6.4, 7)
 0:5/0/custom_data_0 = "stump"
 
+[sub_resource type="TileSetAtlasSource" id="s10"]
+resource_name = "flint"
+texture = ExtResource("10")
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 1)
+0:0/0/y_sort_origin = 5
+0:0/0/custom_data_0 = "flint"
+1:0/0 = 0
+1:0/0/y_sort_origin = 5
+1:0/0/custom_data_0 = "flint"
+2:0/0 = 0
+2:0/0/y_sort_origin = 5
+2:0/0/custom_data_0 = "flint"
+
+[sub_resource type="TileSetAtlasSource" id="s11"]
+resource_name = "large rock"
+texture = ExtResource("11")
+0:0/size_in_atlas = Vector2i(2, 2)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(1, 8)
+0:0/0/y_sort_origin = 5
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12, 1, 12, 1, 12, 7, -12, 7)
+0:0/0/custom_data_0 = "large rock"
+2:0/size_in_atlas = Vector2i(2, 2)
+2:0/0 = 0
+2:0/0/texture_origin = Vector2i(1, 8)
+2:0/0/y_sort_origin = 5
+2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12, 1, 12, 1, 12, 7, -12, 7)
+2:0/0/custom_data_0 = "large rock"
+
+[sub_resource type="TileSetAtlasSource" id="s12"]
+resource_name = "limestone"
+texture = ExtResource("12")
+0:0/size_in_atlas = Vector2i(2, 2)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 9)
+0:0/0/y_sort_origin = 5
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12, 1, 12, 1, 12, 7, -12, 7)
+0:0/0/custom_data_0 = "limestone"
+2:0/size_in_atlas = Vector2i(2, 2)
+2:0/0 = 0
+2:0/0/texture_origin = Vector2i(1, 9)
+2:0/0/y_sort_origin = 5
+2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12, 1, 12, 1, 12, 7, -12, 7)
+2:0/0/custom_data_0 = "limestone"
+
+[sub_resource type="TileSetAtlasSource" id="s13"]
+resource_name = "salt"
+texture = ExtResource("13")
+0:0/size_in_atlas = Vector2i(2, 2)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(-1, 9)
+0:0/0/y_sort_origin = 5
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12.4, 1, 12.4, 1, 12.4, 7, -12.4, 7)
+0:0/0/custom_data_0 = "salt"
+2:0/size_in_atlas = Vector2i(2, 2)
+2:0/0 = 0
+2:0/0/texture_origin = Vector2i(0, 8)
+2:0/0/y_sort_origin = 5
+2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12, 1, 12, 1, 12, 7, -12, 7)
+2:0/0/custom_data_0 = "salt"
+
+[sub_resource type="TileSetAtlasSource" id="s14"]
+resource_name = "stone"
+texture = ExtResource("14")
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 1)
+0:0/0/y_sort_origin = 5
+0:0/0/custom_data_0 = "stone"
+1:0/0 = 0
+1:0/0/texture_origin = Vector2i(-1, 1)
+1:0/0/y_sort_origin = 5
+1:0/0/custom_data_0 = "stone"
+2:0/0 = 0
+2:0/0/texture_origin = Vector2i(0, 1)
+2:0/0/y_sort_origin = 5
+2:0/0/custom_data_0 = "stone"
+
+[sub_resource type="TileSetAtlasSource" id="s15"]
+resource_name = "cassiterite"
+texture = ExtResource("15")
+0:0/size_in_atlas = Vector2i(2, 2)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 5)
+0:0/0/y_sort_origin = 5
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12, 1, 12, 1, 12, 7, -12, 7)
+0:0/0/custom_data_0 = "cassiterite"
+2:0/size_in_atlas = Vector2i(2, 2)
+2:0/0 = 0
+2:0/0/texture_origin = Vector2i(0, 6)
+2:0/0/y_sort_origin = 5
+2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12.8, 1, 12.8, 1, 12.8, 7, -12.8, 7)
+2:0/0/custom_data_0 = "cassiterite"
+
+[sub_resource type="TileSetAtlasSource" id="s16"]
+resource_name = "malachite"
+texture = ExtResource("16")
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(-1, 1)
+0:0/0/y_sort_origin = 5
+0:0/0/custom_data_0 = "malachite"
+1:0/0 = 0
+1:0/0/texture_origin = Vector2i(0, 1)
+1:0/0/y_sort_origin = 5
+1:0/0/custom_data_0 = "malachite"
+2:0/0 = 0
+2:0/0/texture_origin = Vector2i(0, 1)
+2:0/0/y_sort_origin = 5
+2:0/0/custom_data_0 = "malachite"
+
+[sub_resource type="TileSetAtlasSource" id="s17"]
+resource_name = "obsidian"
+texture = ExtResource("17")
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 1)
+0:0/0/y_sort_origin = 5
+0:0/0/custom_data_0 = "obsidian"
+1:0/0 = 0
+1:0/0/texture_origin = Vector2i(0, 1)
+1:0/0/y_sort_origin = 5
+1:0/0/custom_data_0 = "obsidian"
+2:0/0 = 0
+2:0/0/texture_origin = Vector2i(-1, 1)
+2:0/0/y_sort_origin = 5
+2:0/0/custom_data_0 = "obsidian"
+
+[sub_resource type="TileSetAtlasSource" id="s18"]
+resource_name = "pyrite"
+texture = ExtResource("18")
+0:0/size_in_atlas = Vector2i(2, 2)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(-2, 5)
+0:0/0/y_sort_origin = 5
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-11.2, 1, 11.2, 1, 11.2, 7, -11.2, 7)
+0:0/0/custom_data_0 = "pyrite"
+2:0/size_in_atlas = Vector2i(2, 2)
+2:0/0 = 0
+2:0/0/texture_origin = Vector2i(-1, 8)
+2:0/0/y_sort_origin = 5
+2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-11.6, 1, 11.6, 1, 11.6, 7, -11.6, 7)
+2:0/0/custom_data_0 = "pyrite"
+
+[sub_resource type="TileSetAtlasSource" id="s19"]
+resource_name = "quartz"
+texture = ExtResource("19")
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 1)
+0:0/0/y_sort_origin = 5
+0:0/0/custom_data_0 = "quartz"
+1:0/0 = 0
+1:0/0/texture_origin = Vector2i(0, 1)
+1:0/0/y_sort_origin = 5
+1:0/0/custom_data_0 = "quartz"
+2:0/0 = 0
+2:0/0/texture_origin = Vector2i(0, 1)
+2:0/0/y_sort_origin = 5
+2:0/0/custom_data_0 = "quartz"
+
 [sub_resource type="TileSetAtlasSource" id="s2"]
 resource_name = "pine"
 texture = ExtResource("2")
@@ -122,7 +280,7 @@ texture = ExtResource("2")
 5:2/0 = 0
 5:2/0/texture_origin = Vector2i(-2, 25)
 5:2/0/y_sort_origin = 5
-5:2/0/physics_layer_0/polygon_0/points = PackedVector2Array(-4.0, 1, 4.0, 1, 4.0, 7, -4.0, 7)
+5:2/0/physics_layer_0/polygon_0/points = PackedVector2Array(-4, 1, 4, 1, 4, 7, -4, 7)
 5:2/0/custom_data_0 = "pine"
 7:0/size_in_atlas = Vector2i(2, 6)
 7:0/0 = 0
@@ -148,6 +306,90 @@ texture = ExtResource("2")
 0:5/0/physics_layer_0/polygon_0/points = PackedVector2Array(-6.4, 1, 6.4, 1, 6.4, 7, -6.4, 7)
 0:5/0/custom_data_0 = "stump"
 
+[sub_resource type="TileSetAtlasSource" id="s20"]
+resource_name = "sulfur"
+texture = ExtResource("20")
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 1)
+0:0/0/y_sort_origin = 5
+0:0/0/custom_data_0 = "sulfur"
+1:0/0 = 0
+1:0/0/texture_origin = Vector2i(0, 1)
+1:0/0/y_sort_origin = 5
+1:0/0/custom_data_0 = "sulfur"
+2:0/0 = 0
+2:0/0/texture_origin = Vector2i(0, 1)
+2:0/0/y_sort_origin = 5
+2:0/0/custom_data_0 = "sulfur"
+
+[sub_resource type="TileSetAtlasSource" id="s21"]
+resource_name = "willow stump"
+texture = ExtResource("5")
+margins = Vector2i(144, 68)
+texture_region_size = Vector2i(16, 12)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, -1)
+0:0/0/y_sort_origin = 5
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-6.4, 1, 6.4, 1, 6.4, 7, -6.4, 7)
+0:0/0/custom_data_0 = "stump"
+
+[sub_resource type="TileSetAtlasSource" id="s22"]
+resource_name = "crafting stump"
+texture = ExtResource("21")
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 1)
+0:0/0/y_sort_origin = 5
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-6.4, 1, 6.4, 1, 6.4, 7, -6.4, 7)
+0:0/0/custom_data_0 = "crafting stump"
+
+[sub_resource type="TileSetAtlasSource" id="s23"]
+resource_name = "building 1"
+texture = ExtResource("22")
+0:0/size_in_atlas = Vector2i(5, 9)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 56)
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-30, -32, 30, -32, 30, 0, -30, 0)
+0:0/0/custom_data_0 = "building"
+5:0/size_in_atlas = Vector2i(5, 9)
+5:0/0 = 0
+5:0/0/texture_origin = Vector2i(0, 56)
+5:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-30, -32, 30, -32, 30, 0, -30, 0)
+5:0/0/custom_data_0 = "building"
+10:0/size_in_atlas = Vector2i(5, 9)
+10:0/0 = 0
+10:0/0/texture_origin = Vector2i(0, 56)
+10:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-30, -32, 30, -32, 30, 0, -30, 0)
+10:0/0/custom_data_0 = "building"
+15:0/size_in_atlas = Vector2i(10, 9)
+15:0/0 = 0
+15:0/0/texture_origin = Vector2i(-8, 56)
+15:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-68, -32, 69, -32, 69, 0, -68, 0)
+15:0/0/custom_data_0 = "building"
+
+[sub_resource type="TileSetAtlasSource" id="s24"]
+resource_name = "building 2"
+texture = ExtResource("23")
+0:0/size_in_atlas = Vector2i(5, 9)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 56)
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-30, -32, 30, -32, 30, 0, -30, 0)
+0:0/0/custom_data_0 = "building"
+5:0/size_in_atlas = Vector2i(5, 9)
+5:0/0 = 0
+5:0/0/texture_origin = Vector2i(0, 56)
+5:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-30, -32, 30, -32, 30, 0, -30, 0)
+5:0/0/custom_data_0 = "building"
+10:0/size_in_atlas = Vector2i(5, 9)
+10:0/0 = 0
+10:0/0/texture_origin = Vector2i(0, 56)
+10:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-30, -32, 30, -32, 30, 0, -30, 0)
+10:0/0/custom_data_0 = "building"
+15:0/size_in_atlas = Vector2i(10, 9)
+15:0/0 = 0
+15:0/0/texture_origin = Vector2i(-8, 56)
+15:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-68, -32, 69, -32, 69, 0, -68, 0)
+15:0/0/custom_data_0 = "building"
+
 [sub_resource type="TileSetAtlasSource" id="s3"]
 resource_name = "redwood"
 texture = ExtResource("3")
@@ -155,25 +397,25 @@ texture = ExtResource("3")
 3:6/0 = 0
 3:6/0/texture_origin = Vector2i(0, 25)
 3:6/0/y_sort_origin = 5
-3:6/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8.0, 1, 8.0, 1, 8.0, 7, -8.0, 7)
+3:6/0/physics_layer_0/polygon_0/points = PackedVector2Array(-8, 1, 8, 1, 8, 7, -8, 7)
 3:6/0/custom_data_0 = "redwood"
 7:2/size_in_atlas = Vector2i(4, 8)
 7:2/0 = 0
 7:2/0/texture_origin = Vector2i(1, 57)
 7:2/0/y_sort_origin = 5
-7:2/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12.0, 1, 12.0, 1, 12.0, 7, -12.0, 7)
+7:2/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12, 1, 12, 1, 12, 7, -12, 7)
 7:2/0/custom_data_0 = "redwood"
 11:0/size_in_atlas = Vector2i(6, 10)
 11:0/0 = 0
 11:0/0/texture_origin = Vector2i(0, 73)
 11:0/0/y_sort_origin = 5
-11:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12.0, 1, 12.0, 1, 12.0, 7, -12.0, 7)
+11:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12, 1, 12, 1, 12, 7, -12, 7)
 11:0/0/custom_data_0 = "redwood"
 1:8/size_in_atlas = Vector2i(2, 2)
 1:8/0 = 0
 1:8/0/texture_origin = Vector2i(0, 9)
 1:8/0/y_sort_origin = 5
-1:8/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12.0, 1, 12.0, 1, 12.0, 7, -12.0, 7)
+1:8/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12, 1, 12, 1, 12, 7, -12, 7)
 1:8/0/custom_data_0 = "stump"
 
 [sub_resource type="TileSetAtlasSource" id="s4"]
@@ -318,250 +560,6 @@ texture = ExtResource("9")
 2:0/0/texture_origin = Vector2i(0, 9)
 2:0/0/y_sort_origin = 5
 2:0/0/custom_data_0 = "rye"
-
-[sub_resource type="TileSetAtlasSource" id="s10"]
-resource_name = "flint"
-texture = ExtResource("10")
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(0, 1)
-0:0/0/y_sort_origin = 5
-0:0/0/custom_data_0 = "flint"
-1:0/0 = 0
-1:0/0/texture_origin = Vector2i(0, 0)
-1:0/0/y_sort_origin = 5
-1:0/0/custom_data_0 = "flint"
-2:0/0 = 0
-2:0/0/texture_origin = Vector2i(0, 0)
-2:0/0/y_sort_origin = 5
-2:0/0/custom_data_0 = "flint"
-
-[sub_resource type="TileSetAtlasSource" id="s11"]
-resource_name = "large rock"
-texture = ExtResource("11")
-0:0/size_in_atlas = Vector2i(2, 2)
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(1, 8)
-0:0/0/y_sort_origin = 5
-0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12.0, 1, 12.0, 1, 12.0, 7, -12.0, 7)
-0:0/0/custom_data_0 = "large rock"
-2:0/size_in_atlas = Vector2i(2, 2)
-2:0/0 = 0
-2:0/0/texture_origin = Vector2i(1, 8)
-2:0/0/y_sort_origin = 5
-2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12.0, 1, 12.0, 1, 12.0, 7, -12.0, 7)
-2:0/0/custom_data_0 = "large rock"
-
-[sub_resource type="TileSetAtlasSource" id="s12"]
-resource_name = "limestone"
-texture = ExtResource("12")
-0:0/size_in_atlas = Vector2i(2, 2)
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(0, 9)
-0:0/0/y_sort_origin = 5
-0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12.0, 1, 12.0, 1, 12.0, 7, -12.0, 7)
-0:0/0/custom_data_0 = "limestone"
-2:0/size_in_atlas = Vector2i(2, 2)
-2:0/0 = 0
-2:0/0/texture_origin = Vector2i(1, 9)
-2:0/0/y_sort_origin = 5
-2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12.0, 1, 12.0, 1, 12.0, 7, -12.0, 7)
-2:0/0/custom_data_0 = "limestone"
-
-[sub_resource type="TileSetAtlasSource" id="s13"]
-resource_name = "salt"
-texture = ExtResource("13")
-0:0/size_in_atlas = Vector2i(2, 2)
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(-1, 9)
-0:0/0/y_sort_origin = 5
-0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12.4, 1, 12.4, 1, 12.4, 7, -12.4, 7)
-0:0/0/custom_data_0 = "salt"
-2:0/size_in_atlas = Vector2i(2, 2)
-2:0/0 = 0
-2:0/0/texture_origin = Vector2i(0, 8)
-2:0/0/y_sort_origin = 5
-2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12.0, 1, 12.0, 1, 12.0, 7, -12.0, 7)
-2:0/0/custom_data_0 = "salt"
-
-[sub_resource type="TileSetAtlasSource" id="s14"]
-resource_name = "stone"
-texture = ExtResource("14")
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(0, 1)
-0:0/0/y_sort_origin = 5
-0:0/0/custom_data_0 = "stone"
-1:0/0 = 0
-1:0/0/texture_origin = Vector2i(-1, 1)
-1:0/0/y_sort_origin = 5
-1:0/0/custom_data_0 = "stone"
-2:0/0 = 0
-2:0/0/texture_origin = Vector2i(0, 1)
-2:0/0/y_sort_origin = 5
-2:0/0/custom_data_0 = "stone"
-
-[sub_resource type="TileSetAtlasSource" id="s15"]
-resource_name = "cassiterite"
-texture = ExtResource("15")
-0:0/size_in_atlas = Vector2i(2, 2)
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(0, 5)
-0:0/0/y_sort_origin = 5
-0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12.0, 1, 12.0, 1, 12.0, 7, -12.0, 7)
-0:0/0/custom_data_0 = "cassiterite"
-2:0/size_in_atlas = Vector2i(2, 2)
-2:0/0 = 0
-2:0/0/texture_origin = Vector2i(0, 6)
-2:0/0/y_sort_origin = 5
-2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-12.8, 1, 12.8, 1, 12.8, 7, -12.8, 7)
-2:0/0/custom_data_0 = "cassiterite"
-
-[sub_resource type="TileSetAtlasSource" id="s16"]
-resource_name = "malachite"
-texture = ExtResource("16")
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(-1, 1)
-0:0/0/y_sort_origin = 5
-0:0/0/custom_data_0 = "malachite"
-1:0/0 = 0
-1:0/0/texture_origin = Vector2i(0, 1)
-1:0/0/y_sort_origin = 5
-1:0/0/custom_data_0 = "malachite"
-2:0/0 = 0
-2:0/0/texture_origin = Vector2i(0, 1)
-2:0/0/y_sort_origin = 5
-2:0/0/custom_data_0 = "malachite"
-
-[sub_resource type="TileSetAtlasSource" id="s17"]
-resource_name = "obsidian"
-texture = ExtResource("17")
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(0, 1)
-0:0/0/y_sort_origin = 5
-0:0/0/custom_data_0 = "obsidian"
-1:0/0 = 0
-1:0/0/texture_origin = Vector2i(0, 1)
-1:0/0/y_sort_origin = 5
-1:0/0/custom_data_0 = "obsidian"
-2:0/0 = 0
-2:0/0/texture_origin = Vector2i(-1, 1)
-2:0/0/y_sort_origin = 5
-2:0/0/custom_data_0 = "obsidian"
-
-[sub_resource type="TileSetAtlasSource" id="s18"]
-resource_name = "pyrite"
-texture = ExtResource("18")
-0:0/size_in_atlas = Vector2i(2, 2)
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(-2, 5)
-0:0/0/y_sort_origin = 5
-0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-11.2, 1, 11.2, 1, 11.2, 7, -11.2, 7)
-0:0/0/custom_data_0 = "pyrite"
-2:0/size_in_atlas = Vector2i(2, 2)
-2:0/0 = 0
-2:0/0/texture_origin = Vector2i(-1, 8)
-2:0/0/y_sort_origin = 5
-2:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-11.6, 1, 11.6, 1, 11.6, 7, -11.6, 7)
-2:0/0/custom_data_0 = "pyrite"
-
-[sub_resource type="TileSetAtlasSource" id="s19"]
-resource_name = "quartz"
-texture = ExtResource("19")
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(0, 1)
-0:0/0/y_sort_origin = 5
-0:0/0/custom_data_0 = "quartz"
-1:0/0 = 0
-1:0/0/texture_origin = Vector2i(0, 1)
-1:0/0/y_sort_origin = 5
-1:0/0/custom_data_0 = "quartz"
-2:0/0 = 0
-2:0/0/texture_origin = Vector2i(0, 1)
-2:0/0/y_sort_origin = 5
-2:0/0/custom_data_0 = "quartz"
-
-[sub_resource type="TileSetAtlasSource" id="s20"]
-resource_name = "sulfur"
-texture = ExtResource("20")
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(0, 1)
-0:0/0/y_sort_origin = 5
-0:0/0/custom_data_0 = "sulfur"
-1:0/0 = 0
-1:0/0/texture_origin = Vector2i(0, 1)
-1:0/0/y_sort_origin = 5
-1:0/0/custom_data_0 = "sulfur"
-2:0/0 = 0
-2:0/0/texture_origin = Vector2i(0, 1)
-2:0/0/y_sort_origin = 5
-2:0/0/custom_data_0 = "sulfur"
-
-[sub_resource type="TileSetAtlasSource" id="s21"]
-resource_name = "willow stump"
-texture = ExtResource("5")
-margins = Vector2i(144, 68)
-texture_region_size = Vector2i(16, 12)
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(0, -1)
-0:0/0/y_sort_origin = 5
-0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-6.4, 1, 6.4, 1, 6.4, 7, -6.4, 7)
-0:0/0/custom_data_0 = "stump"
-
-[sub_resource type="TileSetAtlasSource" id="s22"]
-resource_name = "crafting stump"
-texture = ExtResource("21")
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(0, 1)
-0:0/0/y_sort_origin = 5
-0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-6.4, 1, 6.4, 1, 6.4, 7, -6.4, 7)
-0:0/0/custom_data_0 = "crafting stump"
-
-[sub_resource type="TileSetAtlasSource" id="s23"]
-resource_name = "building 1"
-texture = ExtResource("22")
-0:0/size_in_atlas = Vector2i(5, 9)
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(0, 56)
-0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-30, -32, 30, -32, 30, 0, -30, 0)
-0:0/0/custom_data_0 = "building"
-5:0/size_in_atlas = Vector2i(5, 9)
-5:0/0 = 0
-5:0/0/texture_origin = Vector2i(0, 56)
-5:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-30, -32, 30, -32, 30, 0, -30, 0)
-5:0/0/custom_data_0 = "building"
-10:0/size_in_atlas = Vector2i(5, 9)
-10:0/0 = 0
-10:0/0/texture_origin = Vector2i(0, 56)
-10:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-30, -32, 30, -32, 30, 0, -30, 0)
-10:0/0/custom_data_0 = "building"
-15:0/size_in_atlas = Vector2i(10, 9)
-15:0/0 = 0
-15:0/0/texture_origin = Vector2i(-8, 56)
-15:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-68, -32, 69, -32, 69, 0, -68, 0)
-15:0/0/custom_data_0 = "building"
-
-[sub_resource type="TileSetAtlasSource" id="s24"]
-resource_name = "building 2"
-texture = ExtResource("23")
-0:0/size_in_atlas = Vector2i(5, 9)
-0:0/0 = 0
-0:0/0/texture_origin = Vector2i(0, 56)
-0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-30, -32, 30, -32, 30, 0, -30, 0)
-0:0/0/custom_data_0 = "building"
-5:0/size_in_atlas = Vector2i(5, 9)
-5:0/0 = 0
-5:0/0/texture_origin = Vector2i(0, 56)
-5:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-30, -32, 30, -32, 30, 0, -30, 0)
-5:0/0/custom_data_0 = "building"
-10:0/size_in_atlas = Vector2i(5, 9)
-10:0/0 = 0
-10:0/0/texture_origin = Vector2i(0, 56)
-10:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-30, -32, 30, -32, 30, 0, -30, 0)
-10:0/0/custom_data_0 = "building"
-15:0/size_in_atlas = Vector2i(10, 9)
-15:0/0 = 0
-15:0/0/texture_origin = Vector2i(-8, 56)
-15:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-68, -32, 69, -32, 69, 0, -68, 0)
-15:0/0/custom_data_0 = "building"
 
 [resource]
 physics_layer_0/collision_layer = 1

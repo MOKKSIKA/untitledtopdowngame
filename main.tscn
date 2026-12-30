@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=26 format=3]
 
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1"]
 [ext_resource type="Script" path="res://main.gd" id="main_script"]
@@ -15,6 +15,7 @@
 [ext_resource type="AudioStream" path="res://assets/audio/sound effects/boulder breaking.mp3" id="boulderbreak"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/cursor/select_sheet.png" id="select"]
 
+[ext_resource type="Script" path="res://player/hunger.gd" id="hunger"]
 [ext_resource type="Script" path="res://world/room.gd" id="room"]
 [ext_resource type="Script" path="res://world/crates.gd" id="crates"]
 [ext_resource type="Script" path="res://menu/save_note.gd" id="save_note"]
@@ -127,6 +128,20 @@ script = ExtResource("builder")
 [node name="CraftingScreen" parent="." instance=ExtResource("crafting")]
 
 [node name="PauseMenu" parent="." instance=ExtResource("pause_menu")]
+
+[node name="Hunger" type="CanvasLayer" parent="."]
+process_mode = 3
+layer = 2
+script = ExtResource("hunger")
+
+[node name="Black" type="ColorRect" parent="Hunger"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)
 
 [node name="SaveNote" type="CanvasLayer" parent="."]
 process_mode = 3
