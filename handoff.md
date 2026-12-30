@@ -4,7 +4,7 @@ Top-down 2D survival game. Godot 4.7.2, GDScript only, mobile renderer. Written 
 
 **Status:** everything listed under "What works" is in the game. 17 of the 18 test files passed on the current code. The 18th, `settings_test.gd`, was last run in an earlier work session; it needs a real window and goes fullscreen for a moment.
 
-**Backup:** the project is in git since 2026-12-30, but only on this PC. There is no remote copy yet.
+**Backup:** the project is in git, with a public copy at https://github.com/MOKKSIKA/untitledtopdowngame. Push after each work session.
 
 ## What works
 
@@ -134,7 +134,7 @@ godot --headless --path . --script res://tests/crate_test.gd
 
 These are the opinions of Claude, the AI that wrote most of this code. Not facts, and not things the user asked for.
 
-1. **Push it to a remote.** It is in git now, but only on this PC, so a dead disk still loses everything, art included.
+1. **Commit and push often.** The GitHub copy only protects what has been pushed, art included.
 2. **The game needs a reason to do things.** Gathering, crafting and building feel complete, but nothing pushes back. I would add hunger next: berries and rye get a purpose, and it is small.
 3. **After that, use what is already drawn.** Beds that set where you start, clothes and hair for the character, then animals. The character still walks around bald and in underwear, and it is the first thing anyone sees.
 4. **Do not start on co-op yet.** The code assumes one player almost everywhere: chunks, fading, the mouse, interiors. If co-op really matters, decide soon, because every new feature makes it more expensive.
