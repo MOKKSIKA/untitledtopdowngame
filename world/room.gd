@@ -18,6 +18,7 @@ const WORLD_LAYER := 1
 const ROOM_LAYER := 2
 
 var home := OUTSIDE  # tile of the house she is in, inside the world
+var last := OUTSIDE  # the house she was in last. She wakes up there after fainting
 var area := Vector2.ZERO  # pixels of floor. The middle of its lower edge is at this node.
 var doorstep := Vector2.ZERO  # where she comes out again
 var frame := StyleBoxTexture.new()
@@ -45,6 +46,7 @@ func enter(item: Dictionary) -> void:
 	var front: Vector2 = main.terrain.foot_of(item) + Vector2(0, 14)
 	doorstep = player.position if player.test_move(Transform2D(0, front), Vector2.ZERO, null, 0.08, true) else front
 	home = main.terrain.tile_of(item)
+	last = home
 	var kind: int = main.terrain.buildings[home]
 	area = (HUT if kind >= main.terrain.Objects.HUTS else SIZES[main.terrain.Objects.BUILDINGS[kind].y]) * TILE
 	position = front.round()

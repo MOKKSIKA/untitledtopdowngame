@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://dh4fi81pkvx7b"
+path="res://.godot/imported/pigsound.wav-3722fd7a9ec5ed188a1830b9f397d601.sample"
+
+[deps]
+
+source_file="res://assets/audio/sound effects/pigsound.wav"
+dest_files=["res://.godot/imported/pigsound.wav-3722fd7a9ec5ed188a1830b9f397d601.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

@@ -1,10 +1,10 @@
 # Handoff
 
-Top-down 2D survival game. Godot 4.7.2, GDScript only, mobile renderer. Written on 2026-12-30 for whoever works on this next, person or AI.
+Top-down 2D survival game. Godot 4.7.2, GDScript only, mobile renderer. Last updated on 2026-12-31 for whoever works on this next, person or AI.
 
-**Status:** everything listed under "What works" is in the game. 25 of the 26 test files passed on the current code. The 26th, `settings_test.gd`, was last run in an earlier work session; it needs a real window and goes fullscreen for a moment.
+**Status:** everything listed under "What works" is in the game. 26 of the 27 test files passed on the current code. The other one, `settings_test.gd`, was not run; it needs a real window and goes fullscreen for a moment.
 
-**Backup:** the project is in git, with a public copy at https://github.com/MOKKSIKA/untitledtopdowngame. Push after each work session.
+**Backup:** the project is in git, with a public copy at https://github.com/MOKKSIKA/untitledtopdowngame. Commit and push only when the user asks. The repository is public. Nobody has confirmed where the animal recordings come from or that they may be shared. `assets/world - Shortcut.lnk` is a Windows shortcut of the user with local paths; leave it out.
 
 ## What works
 
@@ -53,7 +53,7 @@ Top-down 2D survival game. Godot 4.7.2, GDScript only, mobile renderer. Written 
 - What can be built and what it costs is at the top of `world/builder.gd`. The costs are guesses.
 
 ### Animals
-- 19 kinds that live in fitting biomes, always at the same places of a world. Their behaviour is a table at the top of `world/animal.gd`: shy ones run, hunters chase others, curious ones come to look at her. They cannot hurt her or each other.
+- 19 kinds that live in fitting biomes, always at the same places of a world. Their behaviour is a table at the top of `world/animal.gd`: shy ones run, hunters chase others, curious ones come to look at her. Wolves, bears, crocodiles and boars can hurt her, see "Hunger and health"; animals do not hurt each other.
 - Every animal has a goal and finds a way there around things (`find_way` in `world/animals.gd`, A* over at most 220 tiles, one search every 2 frames for all animals together). On a leash it follows her into any water; let go there, it returns to the last land it stood on. A pulled rock follows the tracks of its animal and needs a way 3 tiles wide, so it does not fit through a gate.
 - 15 kinds can be hunted and leave steaks, more for larger ones. Deer, wolf, pig and boar also leave 1 hide, cow, ox and crocodile 2, bears 3. Another animal is at that place after 1200 seconds. Raccoon, fox, frog and squirrel cannot be hunted.
 - `world/ropes.gd`: a leash (2 rope) makes any animal follow her, a right click takes it off again, and it slips off beyond 160 pixels. A rope goes from a boulder or limestone to a cow or ox, which then pulls it; a right click on the rock cancels or unties. Ropes and leashes are given back.
@@ -62,7 +62,7 @@ Top-down 2D survival game. Godot 4.7.2, GDScript only, mobile renderer. Written 
 - The copper hoe turns grass or soil into farmland by left click (not sand, stone or holes), and the copper watering can, filled at any water, wets a 3x3 patch by right click. It dries after 600 seconds (`WET_TIME` in `world.gd`). Flax seeds (from ripe farmed flax 1 or 2, from wild flax sometimes one) are planted on it by right click. Flax grows only while the ground is wet, 4 stages of 120 seconds (`STAGE_TIME`), then it is ordinary flax to break; the farmland stays. Broken too early it gives the seed back. A shovel or a house removes farmland. Both tools are made at the anvil, their costs are guesses. `inventory/full_watering_can.png` is a copy of the user's can with some blue pixels, a stand-in.
 - The copper bucket fills at any water, or with milk from a cow (every 300 seconds), by right click. Milk can be drunk (25 hunger) and leaves the bucket. Water can only be poured out so far.
 - `stonechisel.png` is a temporary picture.
-- They have one picture each and bounce a little. The user will draw animations; only the duck has them. Its sound is not in the project yet, and hitting an animal is silent.
+- They have one picture each and bounce a little. The user will draw animations; only the duck has them. Wolf, bears, cow, sheep, duck, peacock, boar and pig have sounds (`SOUNDS` in `animal.gd`): now and then, at most one in 8 seconds, when hit, and wolves and bears when they notice her. The clips in `sound effects/animals` are cut from the user's recordings one folder up, evened out in volume. The other animals are silent.
 - A knife shears a sheep: 2 or 3 wool, back after 600 seconds. Cloth takes 2 wool.
 
 ### Workbenches
@@ -74,10 +74,14 @@ Top-down 2D survival game. Godot 4.7.2, GDScript only, mobile renderer. Written 
 - Mold: fills and cools in about 12 seconds, then gives up to 5 ingots. It has to be emptied before the next pour.
 - They keep working while she is away, but not while the game is closed.
 
-### Hunger
-- The tall bars at the edges of the screen are energy and mana on the left, health and hunger on the right. `inventory_screen.gd` builds them from `assets/sprites/ui/bars.png` by the user, which has a cap, a middle to stretch and a cap for each, with empty rows between them. Only hunger works, the others are always full because nothing is behind them yet.
+### Hunger and health
+- The tall bars at the edges of the screen are energy and mana on the left, health and hunger on the right. `inventory_screen.gd` builds them from `assets/sprites/ui/bars.png` by the user, which has a cap, a middle to stretch and a cap for each, with empty rows between them. Hunger and health work, energy and mana are always full because nothing is behind them yet.
 - A full bar lasts 20 minutes of play. Berries and raw steak fill 10%, rye 15%, cooked steak 40%.
-- At zero she faints and wakes at the world's starting point with half a bar. She keeps her things.
+- At zero hunger or health she faints and wakes with at least half of both, in front of the house she was in last, otherwise at the world's starting point. She keeps her things; the user wants that.
+- Health comes back in 300 seconds while hunger is above 25, and food heals half of what it fills.
+- When she is hurt the screen turns red for a moment (`hurt` in `player/hunger.gd`), and nothing else can hurt her for 0.6 seconds. The house she was in last is saved as "home" (`room.last`), her health as "health".
+- All these numbers were tested by scripts only. Nobody has played against the animals yet. Standing still she lasts about 15 seconds against 3 wolves and 13 against a bear.
+- Wolves attack (`bite` in `KINDS`, state `ATTACK` in `animal.gd`): they notice her within 90 pixels, howl, wait, and run after her a little slower than she walks. They draw back before each bite, give up after 8 seconds without one, and stay away from a burning campfire. None live within 40 tiles of the starting point. Bears growl first and stand still for 3 seconds (`patience`, state `THREAT`); stepping back is enough, staying, coming within 40 pixels or hitting them is not. They take 20 health and are slower than wolves. Fire and the peace around the start count for them too. The crocodile stays in the water (`ambush`), notices her within 70 pixels, and comes out for one bite of 25 health without a warning sound, faster than she walks. It gives up after 2 seconds and crawls back slowly; walking away at once is enough. They all bite only to the side, within 20 pixels above or below. A boar only attacks when it is hit (`charge`), alone: it trembles, then charges in a straight line for 12 health, and calms down after about 8 seconds. As it starts nothing, it also lives near the starting point. There is no sound for bites or for being hurt.
 
 ### Houses and crates
 - 8 house designs, built with the blue blueprint, and a yurt and a mud hut (group "Huts"), which the primitive one builds too. The huts are 3 tiles wide with a room of 5x4. Yurt: 8 hide, 10 wood, 2 rope. Mud hut: 20 clay, 10 wood (guesses). They cannot be broken; the user wants it that way.
@@ -114,7 +118,7 @@ The last lesson about tests: a script error can stop a test halfway and it still
 ## Known gaps
 
 **Not checked**
-- **Nobody has judged the sound mix as a whole.** Volumes were set from measurements, not by ear.
+- **Nobody has judged the sound mix as a whole.** Volumes were set from measurements, not by ear, those of the animals too (`CALL_VOLUME` in `animal.gd`).
 - Sand and soil steps were filtered to remove hiss. They may sound thin.
 - Only tried on this Windows PC. No exported build has been made.
 
@@ -122,13 +126,17 @@ The last lesson about tests: a script error can stop a test halfway and it still
 - While a blueprint, crate or workbench is selected, you cannot chop, pick berries or craft. With a blueprint you also cannot open doors.
 - A house put in the wrong place stays there, and the materials are gone.
 - If you quit inside a house, you start in front of its door.
+- An animal in front of a door is pointed at instead of the door.
 - Dark items and crates are hard to see on the dark indoor floor.
 - Walking on stone uses the soil sound. Placing things, crafting, eating, picking up items, the campfire and the crucible are silent.
 - Every house has the same room, whatever it looks like outside.
 
 **Unfinished**
 - The Coop button is disabled; nothing is behind it.
-- Ingots are only used for the blue blueprint, there are no metal tools. Nor have quartz, sulfur, salt and limestone. There is no health, danger or day and night.
+- Bronze has no use yet, nor have quartz, sulfur, salt and limestone. There is no day and night, and no armor or weapon made for fighting.
+- Animals have no pictures for attacking, only a small lunge. The crocodile is fully visible in the water; a picture with only its eyes and back would suit it.
+- Missing sounds: bites, her being hurt, and the crocodile and the other silent animals.
+- Ideas talked about but not decided: flour and bread from `mill.png` (the user has not drawn flour yet), farmed flax giving more than wild flax, pyrite near malachite, a use for bones, costs of the last two bag upgrades.
 - Clothes, hair, beds and the male character have folders or art, but are not in the game.
 - Temporary pictures: `ropeitem.png`, `flaxpaperitem.png` and `blueprintitem.png` in `assets/sprites/items/materials`, and the waypoint flags. Salt uses the picture of its rock.
 - `node_2d.tscn` is an empty scene that nothing uses.
@@ -152,7 +160,7 @@ The last lesson about tests: a script error can stop a test halfway and it still
 | `world/bench.gd` | What the workbenches do |
 | `inventory/bench_page.gd`, `inventory/crafting_screen.gd` | Screens of the workbenches |
 | `world/drops.gd` | Items on the ground |
-| `player/hunger.gd` | Hunger, food, fainting |
+| `player/hunger.gd` | Hunger, health, food, fainting |
 | `inventory/inventory.gd` | Items, recipes, slots |
 | `inventory/inventory_screen.gd` | Hotbar, inventory and crate screen |
 | `inventory/map_page.gd` | Map tab, waypoints, and where she has been |
@@ -191,11 +199,11 @@ godot --headless --path . --script res://tests/crate_test.gd
 These are the opinions of Claude, the AI that wrote most of this code. Not facts, and not things the user asked for.
 
 1. **Commit and push often.** The GitHub copy only protects what has been pushed, art included.
-2. **The game needs more reasons to do things.** Hunger is the first one. Play with it for a while and tune the numbers before adding another.
+2. **The game needs more reasons to do things.** Hunger, farming and dangerous animals are there now. Play with them for a while and tune the numbers before adding more.
 3. **After that, use what is already drawn.** Beds that set where you start, clothes and hair for the character. The character still walks around bald and in underwear, and it is the first thing anyone sees.
 4. **Do not start on co-op yet.** The code assumes one player almost everywhere: chunks, fading, the mouse, interiors. If co-op really matters, decide soon, because every new feature makes it more expensive.
 5. **Decide on the world generator before players have long saves.** Changes to it reshape existing worlds.
 6. **Let a house be undone for a few seconds.** Unbreakable is fine, but one wrong click should not be permanent.
 7. **Brighten crates or items a little.** The dark red-brown is pretty but blends into the floor. That is an art decision, so it is the user's.
-8. **`world.gd` is getting big** (463 lines). It is still readable. I would split off digging and building the next time either one grows, not before.
+8. **`world.gd` is getting big** (593 lines). It is still readable. I would split off digging and building the next time either one grows, not before.
 9. **What I like most:** the art has one clear style, and falling trees with the matching sound feel great. The dual-grid ground was worth the effort.

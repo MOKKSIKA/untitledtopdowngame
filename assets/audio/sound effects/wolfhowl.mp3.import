@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://dhgdb8c0mdkn5"
+path="res://.godot/imported/wolfhowl.mp3-979a1bcfbec411a33d51c5a5bf3f85d8.mp3str"
+
+[deps]
+
+source_file="res://assets/audio/sound effects/wolfhowl.mp3"
+dest_files=["res://.godot/imported/wolfhowl.mp3-979a1bcfbec411a33d51c5a5bf3f85d8.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

@@ -59,6 +59,10 @@ func _ready() -> void:
 		animals.load_kept(world.get("kept"))
 		if world.get("hunger") is float:
 			hunger.value = world.hunger
+		if world.get("health") is float:
+			hunger.health = world.health
+		if world.get("home") is float:
+			room.last = _tile(world.home)
 	inventory_screen.setup(inventory)
 	inventory_screen.map_page.setup(terrain, player, inventory_screen._new_slot())
 	if world:
@@ -114,13 +118,13 @@ func is_screen_open() -> bool:
 	return inventory_screen.screen.visible or crafting_screen.visible or build_menu.visible
 
 
-## Puts her where the world began, or as close as possible if something was built there.
-func return_to_start() -> void:
+## Puts her in front of the house she was in last, otherwise where the world began, or as close as possible if something is there.
+func return_home() -> void:
 	if room.is_inside():
 		room.leave()
 		room.door.stop()
 	breaker.target = {}
-	var start: Vector2i = terrain.generator.find_spawn()
+	var start: Vector2i = room.last + Vector2i(0, 1) if terrain.buildings.has(room.last) else terrain.generator.find_spawn()
 	player.position = _middle(start)
 	terrain.load_now()
 	for distance in terrain.Generator.CHUNK:
@@ -198,6 +202,9 @@ func _save() -> bool:
 	world["hunted"] = animals.to_data(animals.hunted)
 	world["kept"] = animals.kept_to_data()
 	world["hunger"] = hunger.value
+	world["health"] = hunger.health
+	if room.last != room.OUTSIDE:
+		world["home"] = room.last.x + room.last.y * terrain.Generator.SIZE
 	world["map"] = inventory_screen.map_page.to_data()
 	return _write_world()
 

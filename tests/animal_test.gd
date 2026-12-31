@@ -92,8 +92,71 @@ func _initialize() -> void:
 	_empty()
 	var bear = _new("brown bear", Vector2i(4, 0))
 	bear.pause = 0.0
+	await _seconds(1.5)
+	_check("a bear warns first and stays where it is", bear.state == bear.THREAT and bear.place == bear.home and bear.voice.stream in Animal.SOUNDS["brown bear"] and main.inventory_screen.hint.text == "The brown bear growls. Step back!" and main.hunger.health == 100.0)
+	main.player.position.x -= 60
+	await _seconds(0.5)
+	_check("stepping back is enough", bear.state != bear.THREAT and bear.state != bear.ATTACK)
+	main.player.position = _middle(here)
+	bear.pause = 0.0
+	await _seconds(6.5)
+	_check("staying is not", bear.state == bear.ATTACK and main.hunger.health < 85.0)
+	_empty()
+	main.hunger.health = 100.0
+	var close = _new("polar bear", Vector2i(2, 0))
+	close.pause = 0.0
+	await _seconds(0.7)
+	_check("nor is coming too close", close.state == close.ATTACK)
+	_empty()
+	main.hunger.health = 100.0
+	var croc = _new("crocodile", Vector2i(-4, 0))
+	croc.pause = 0.0
+	await _seconds(1.6)
+	_check("a crocodile bites once, hard", absf(main.hunger.health - 75.0) < 2.0)
+	await _seconds(1.5)
+	_check("then it goes back", croc.state == croc.WALK and croc.goal == croc.home and main.hunger.health > 74.0)
+	_empty()
+	main.hunger.health = 100.0
+	croc = _new("crocodile", Vector2i(-4, 0))
+	croc.pause = 0.0
+	while croc.state != croc.ATTACK:
+		await physics_frame
+	for i in 150:
+		main.player.position.x += main.player.speed / Engine.physics_ticks_per_second
+		await physics_frame
+	_check("walking away in time saves her", main.hunger.health == 100.0 and croc.state != croc.ATTACK)
+	main.player.position = _middle(here)
+	_empty()
+	main.hunger.health = 100.0
+	var boar = _new("boar", Vector2i(-2, 0))
+	var brother = _new("boar", Vector2i(-6, 0))
+	boar.pause = 0.0
+	await _seconds(0.7)
+	_check("a boar does not start a fight", boar.state == boar.VISIT and main.hunger.health == 100.0)
+	boar.hit(1)
+	_check("only the one that was hit is angry", boar.state == boar.ATTACK and brother.state != brother.ATTACK)
+	await _seconds(1.6)
+	_check("it charges", absf(main.hunger.health - 88.0) < 1.5)
+	main.animals.remove_child(brother)
+	brother.remove()
+	await _seconds(7.0)
+	_check("and calms down", boar.state != boar.ATTACK and boar.picture.offset.x == 0.0)
+	_empty()
+	main.hunger.health = 100.0
+	boar = _new("boar", Vector2i(-2, 0))
+	boar.hit(1)
+	while boar.wait > 0.0:
+		await physics_frame
+	var from: Vector2 = boar.place
+	main.player.position.y += 36
+	await _seconds(1.0)
+	_check("stepping aside is enough, it runs straight past her", main.hunger.health == 100.0 and boar.place.x > from.x + 60 and absf(boar.place.y - from.y) < 10)
+	main.player.position = _middle(here)
+	_empty()
+	var ox = _new("ox", Vector2i(3, 0))
+	ox.pause = 0.0
 	await _seconds(3.5)
-	_check("a bear comes to look, but not too close", bear.state == bear.VISIT and bear.place.distance_to(main.player.position) < 60 and bear.place.distance_to(main.player.position) > 20)
+	_check("an ox only comes to look, but not too close", ox.state == ox.VISIT and ox.place.distance_to(main.player.position) < 60 and ox.place.distance_to(main.player.position) > 20)
 	_empty()
 
 	# Hunting.
@@ -105,6 +168,7 @@ func _initialize() -> void:
 	main.breaker.target = {type = "pig", animal = pigs}
 	main.breaker.hit()
 	_check("a hit hurts it and it runs", pigs.damage == 2 and pigs.state == pigs.RUN)
+	_check("and it squeals", pigs.voice.playing and pigs.voice.stream in Animal.SOUNDS.pig)
 	for i in 3:
 		main.breaker.target = {type = "pig", animal = pigs}
 		main.breaker.hit()
@@ -161,9 +225,103 @@ func _initialize() -> void:
 	_check("water fills the bucket", main.inventory.slots[0] == ["water bucket", 1])
 	main.breaker.interact()
 	_check("and is poured out again", main.inventory.slots[0] == ["copper bucket", 1])
+	var shallow := water
+	while main.terrain.generator.get_tile(shallow.x, shallow.y).x != 1:
+		shallow.x -= 1
+	main.player.position = _middle(shallow + Vector2i(12, 0))
+	main.terrain.load_now()
+	var lurker = main.animals._add("crocodile", shallow, main.animals.herds.keys()[0], Vector3i(1, 2, 3))
+	lurker.set_physics_process(false)
+	var walks := 0
+	var stays := true
+	for i in 60:
+		lurker.state = lurker.REST
+		lurker.left = 0.0
+		lurker.pause = 9.0
+		lurker._decide()
+		if lurker.state == lurker.WALK:
+			walks += 1
+			stays = stays and lurker._is_water(lurker.goal)
+	_check("a crocodile stays in the water", walks > 0 and stays)
+	_empty()
 	_check("only a duck goes on deep water", main.animals.can_go(water, Animal.KINDS.duck.swims) and not main.animals.can_go(water, Animal.KINDS.crocodile.swims) and not main.animals.can_go(water, -1))
 	var duck = main.animals._add("duck", water, Vector2i(999, 999), Vector3i.ZERO)
 	_check("where it swims", duck.on_water and duck.picture.texture == duck.DUCK_SWIM)
+
+	# Wolves attack.
+	main.player.position = _middle(here)
+	main.terrain.load_now()
+	await _frames(40)
+	_empty()
+	_check("none of them around the start", main.animals._is_near_start(main.terrain.generator.find_spawn() + Vector2i(39, 0)) and not main.animals._is_near_start(main.terrain.generator.find_spawn() + Vector2i(41, 0)))
+	_check("slower than she is", Animal.CHASE < main.player.speed)
+	var hunger = main.hunger
+	hunger.value = 100.0
+	hunger.health = 100.0
+	var hunter = _new("wolf", Vector2i(4, 0))
+	var friend = _new("wolf", Vector2i(8, 0))
+	hunter.pause = 0.0
+	await _seconds(0.5)
+	_check("it stands still first, and the pack comes along", hunter.state == hunter.ATTACK and friend.state == friend.ATTACK and hunter.place.distance_to(_middle(here + Vector2i(4, 0))) < 1 and hunger.health == 100.0)
+	await _seconds(2.5)
+	_check("then it bites", hunger.health < 95.0 and hunger.health > 70.0 and main.inventory_screen.health_bar.value == hunger.health)
+	hunger.unhurt = 9.0
+	_check("two bites at once count as one", hunger.hurt(1) and not hunger.hurt(1))
+	main.player.position += Vector2(0, 200)
+	await _seconds(0.5)
+	_check("it gives up when she is far away", hunter.state != hunter.ATTACK and hunter.pause > 5)
+	main.player.position = _middle(here)
+	_empty()
+	var angry = _new("wolf", Vector2i(-3, 0))
+	angry.pause = 100.0
+	angry.hit(1)
+	_check("hitting one makes it angry", angry.state == angry.ATTACK)
+	var fire = main.crates.place(main.crates.snap(_middle(here + Vector2i(2, 2))), "campfire")
+	fire.inventory.add("wood", 5)
+	fire.since = main.terrain.clock
+	await _seconds(0.5)
+	_check("a burning campfire keeps it away", angry.state == angry.RUN)
+	angry.pause = 0.0
+	angry._rest()
+	angry._decide()
+	_check("also from starting again", angry.state != angry.ATTACK)
+	main.crates.remove(fire)
+	_empty()
+	var outside = _new("wolf", Vector2i(1, 0))
+	outside.set_physics_process(false)
+	outside.place = _middle(here) + Vector2(32, 0)
+	_check("nothing in between", not outside._is_fenced_off())
+	main.terrain.occupied[here + Vector2i(1, 0)] = true
+	_check("it does not bite through a fence", outside._is_fenced_off())
+	main.terrain.occupied.clear()
+	_empty()
+
+	# Sounds.
+	main.player.position = _middle(here)
+	main.terrain.load_now()
+	await _frames(40)
+	_empty()
+	var pack := [_new("wolf", Vector2i(3, 0)), _new("wolf", Vector2i(3, 1))]
+	main.animals.last_call = -100000
+	for member in pack:
+		member.set_physics_process(false)
+		member.pause = 0.0
+		member._decide()
+	_check("a pack that notices her howls once", pack.all(func(member): return member.state == member.ATTACK) and pack.filter(func(member): return member.voice.playing).size() == 1)
+	_empty()
+	var caller = _new("duck", Vector2i(2, 0))
+	caller.quiet = 0.0
+	await _seconds(0.1)
+	_check("not right after another call", not caller.voice.playing and caller.quiet > 10)
+	main.animals.last_call = -100000
+	caller.quiet = 0.0
+	await _seconds(0.1)
+	_check("they call now and then", caller.voice.playing)
+	main.room.home = here
+	caller._physics_process(0.01)
+	_check("not heard in a house", not caller.voice.playing)
+	main.room.home = main.room.OUTSIDE
+	_empty()
 
 	# Saved.
 	var gone: Vector3i = first[0][0]

@@ -381,6 +381,8 @@ func move_building(from: Vector2i, to: Vector2i) -> void:
 	build(kind, to)
 	for things in [get_parent().crates, get_parent().drops, get_parent().plans]:
 		things.move_home(old, inside(to), Vector2(to - from) * TILE)
+	if get_parent().room.last == old:
+		get_parent().room.last = inside(to)
 
 
 ## Makes a sprite look like a building standing on a tile.

@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://b6kjw3k52jwig"
+path="res://.godot/imported/duck2.wav-365a10e7aa6147a8c8f01612cf5c484d.sample"
+
+[deps]
+
+source_file="res://assets/audio/sound effects/animals/duck2.wav"
+dest_files=["res://.godot/imported/duck2.wav-365a10e7aa6147a8c8f01612cf5c484d.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

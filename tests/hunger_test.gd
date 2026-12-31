@@ -90,6 +90,38 @@ func _initialize() -> void:
 	_check("wakes at the start with half a bar and her things", main.player.position.distance_to(start) < 1.0 and absf(main.hunger.value - 50.0) < 1.0 and main.inventory.count("stone") == 7)
 	_check("the picture is back", not main.hunger.black.visible)
 
+	# Health.
+	main.hunger.value = 80.0
+	main.hunger.health = 50.0
+	main.hunger._process(30.0)
+	_check("health comes back", absf(main.hunger.health - 60.0) < 0.1)
+	main.hunger.value = 20.0
+	main.hunger._process(30.0)
+	_check("not while she is hungry", absf(main.hunger.health - 60.0) < 0.1)
+	main.inventory.slots[0] = ["cooked steak", 1]
+	main.hunger.eat()
+	_check("food heals too", absf(main.hunger.health - 80.0) < 0.1)
+	main.inventory.slots.fill(null)
+	main.inventory.add("stone", 7)
+	var house: Vector2i = Vector2i((start / 16).floor()) + Vector2i(60, 0)
+	while not main.terrain.is_free(house) or not main.terrain.is_free(house + Vector2i(0, 1)):
+		main.player.position = Vector2(house) * 16
+		main.terrain.load_now()
+		house.x += 1
+	main.terrain.build(8, house)
+	main.room.last = house
+	main.player.position = start
+	main.hunger.value = 90.0
+	main.hunger.unhurt = 9.0
+	main.hunger.hurt(500)
+	await _wake()
+	_check("knocked out she wakes in front of her last house with everything", main.player.position.distance_to(Vector2(house) * 16 + Vector2(8, 24)) < 40 and main.hunger.health >= 50.0 and main.hunger.value > 85.0 and main.inventory.count("stone") == 7)
+	await _play()
+	_check("the house and her health are saved", main.room.last == house and absf(main.hunger.health - 50.0) < 5.0)
+	main.terrain.buildings.erase(house)
+	main.player.position = start
+	main.terrain.load_now()
+
 	# In a house that stands on the starting point.
 	var tile := Vector2i((start / 16).floor())
 	main.terrain.build(0, tile)
@@ -111,7 +143,7 @@ func _initialize() -> void:
 	for broken in ['"x"', '-5000', '900']:
 		change_scene_to_file("res://menu/main_menu.tscn")
 		await _frames(3)
-		_write('{"name":"A","seed":1,"hunger":%s}' % broken)
+		_write('{"name":"A","seed":1,"hunger":%s,"health":%s,"home":%s}' % [broken, broken, broken])
 		change_scene_to_file("res://main.tscn")
 		await _frames(1)
 		main = current_scene

@@ -30,11 +30,16 @@ const WAY_REACH := 14  # tiles to each side that an animal looks for a way in
 const WAY_TILES := 220  # it looks at, before it takes the best way so far
 const WAYS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 const WAY_PAUSE := 2  # frames between two searches of all animals together, so many at once do not make the game stutter
+const CALL_PAUSE := 8000  # milliseconds between the calls of all animals together
+const PEACE := 40  # tiles around the starting point without animals that attack
+const FIRE_REACH := 80.0  # pixels around a burning campfire where they do not come
 const REACH := 40.0  # pixels from her feet
 
 var herds := {}  # chunk, as in terrain.shown -> its animals
 var shorn := {}  # (chunk x, chunk y, number in the chunk) -> clock time when the wool is back, or the milk of a cow
 var last_search := -WAY_PAUSE  # frame
+var start := Vector2i(-1, -1)  # where the world begins
+var last_call := -CALL_PAUSE
 var kept := {}  # the same -> animal that she led away. It stays where she leaves it
 var hunted := {}  # the same -> clock time when another one is there
 
@@ -81,7 +86,7 @@ func _settle(chunk: Vector2i) -> void:
 		for member in random.randi_range(herd[0], herd[1]):
 			number += 1
 			var tile := middle + Vector2i(random.randi_range(-SPREAD, SPREAD), random.randi_range(-SPREAD, SPREAD))
-			if Vector3i(inside.x, inside.y, number) in kept:
+			if Vector3i(inside.x, inside.y, number) in kept or (Animal.KINDS[kind].has("bite") and not Animal.KINDS[kind].has("charge") and _is_near_start(tile)):
 				continue
 			if main.terrain.clock >= hunted.get(Vector3i(inside.x, inside.y, number), 0.0) and can_go(tile, Animal.KINDS[kind].get("swims", -1)):
 				_add(kind, tile, chunk, Vector3i(inside.x, inside.y, number))
@@ -128,6 +133,26 @@ func may_search() -> bool:
 	if frame - last_search < WAY_PAUSE:
 		return false
 	last_search = frame
+	return true
+
+
+func _is_near_start(tile: Vector2i) -> bool:
+	if start.x < 0:
+		start = main.terrain.generator.find_spawn()
+	var size: int = main.terrain.Generator.SIZE
+	var offset := Vector2i(posmod(tile.x - start.x + size / 2, size), posmod(tile.y - start.y + size / 2, size)) - Vector2i(size, size) / 2
+	return offset.length() < PEACE
+
+
+func is_by_fire(point: Vector2) -> bool:
+	return main.crates.get_children().any(func(crate): return crate.item == "campfire" and crate.since >= 0 and crate.home == main.room.OUTSIDE and crate.position.distance_to(point) < FIRE_REACH)
+
+
+## Whether it is quiet enough for an animal to call by itself.
+func may_call() -> bool:
+	if Time.get_ticks_msec() - last_call < CALL_PAUSE:
+		return false
+	last_call = Time.get_ticks_msec()
 	return true
 
 

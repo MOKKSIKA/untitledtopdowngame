@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://dt34gteumcwg3"
+path="res://.godot/imported/bear1.wav-45338475b690f617fb04eeeec12702d1.sample"
+
+[deps]
+
+source_file="res://assets/audio/sound effects/animals/bear1.wav"
+dest_files=["res://.godot/imported/bear1.wav-45338475b690f617fb04eeeec12702d1.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

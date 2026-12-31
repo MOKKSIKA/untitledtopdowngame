@@ -51,7 +51,8 @@ var tabs := ButtonGroup.new()
 @onready var upgrade_button: Button = %Upgrade
 @onready var hint: Label = $Hint
 @onready var hotbar: HBoxContainer = $Hotbar
-@onready var hunger_bar: TextureProgressBar = $Hunger  # health, mana and energy are only pictures so far, always full
+@onready var hunger_bar: TextureProgressBar = $Hunger  # mana and energy are only pictures so far, always full
+@onready var health_bar: TextureProgressBar = $Health
 @onready var map_page: Control = %Map
 @onready var bench_page: PanelContainer = %Bench
 
@@ -60,7 +61,7 @@ func setup(value: Inventory) -> void:
 	inventory = value
 	inventory.changed.connect(_refresh)
 	selected_style = _enlarged(SELECTED)
-	var bars := [hunger_bar, $Health, $Mana, $Energy]
+	var bars := [hunger_bar, health_bar, $Mana, $Energy]
 	for i in bars.size():
 		_draw_bar(bars[i], i)
 	for i in HOTBAR:
