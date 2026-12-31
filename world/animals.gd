@@ -23,12 +23,18 @@ const SHORE := ["duck", "duck", "duck", "flamingo", "crocodile"]
 const HERDS := 3  # at most in a chunk
 const CHANCE := 0.45  # for each of them
 const SPREAD := 3  # tiles around the middle of a herd
+const MILK_TIME := 300.0
 const WOOL_TIME := 600.0  # seconds until a sheep can be shorn again
 const RETURN_TIME := 1200.0  # seconds until another one lives where one was hunted
+const WAY_REACH := 14  # tiles to each side that an animal looks for a way in
+const WAY_TILES := 220  # it looks at, before it takes the best way so far
+const WAYS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
+const WAY_PAUSE := 2  # frames between two searches of all animals together, so many at once do not make the game stutter
 const REACH := 40.0  # pixels from her feet
 
 var herds := {}  # chunk, as in terrain.shown -> its animals
-var shorn := {}  # (chunk x, chunk y, number in the chunk) -> clock time when the wool is back
+var shorn := {}  # (chunk x, chunk y, number in the chunk) -> clock time when the wool is back, or the milk of a cow
+var last_search := -WAY_PAUSE  # frame
 var kept := {}  # the same -> animal that she led away. It stays where she leaves it
 var hunted := {}  # the same -> clock time when another one is there
 
@@ -113,7 +119,82 @@ func ground_at(tile: Vector2i) -> Vector3i:
 func can_go(tile: Vector2i, depth: int) -> bool:
 	if main.terrain.is_free(tile):
 		return true
-	return depth >= 0 and main.terrain.shown.has(Vector2i((Vector2(tile) / main.terrain.Generator.CHUNK).floor())) and ground_at(tile).x <= depth
+	return depth >= 0 and main.terrain.shown.has(Vector2i((Vector2(tile) / main.terrain.Generator.CHUNK).floor())) and main.terrain.natural_code(main.terrain.inside(tile)).x <= depth
+
+
+## Whether it is the turn of an animal to look for a way.
+func may_search() -> bool:
+	var frame := Engine.get_physics_frames()
+	if frame - last_search < WAY_PAUSE:
+		return false
+	last_search = frame
+	return true
+
+
+## Where to walk first to get from one tile to another, as tiles in order. When there is no way, to the closest place it finds.
+## can_go: whether a tile can be walked on.
+func find_way(from: Vector2i, to: Vector2i, can_walk: Callable) -> Array[Vector2i]:
+	const WIDTH := WAY_REACH * 2 + 1
+	var corner := from - Vector2i(WAY_REACH, WAY_REACH)
+	var start := WAY_REACH + WAY_REACH * WIDTH
+	var costs := {start: 0}
+	var before := {}
+	var free := {start: true}
+	var done := {}
+	var open := PackedInt64Array([start])  # sorted, the most promising at the end: its cost turned around, and the tile
+	var best := start
+	var least := _distance(from, to)
+	var is_goal_free: bool = can_walk.call(to)
+	while open and done.size() < WAY_TILES:
+		var at := int(open[-1] & 0xFFFF)
+		open.resize(open.size() - 1)
+		if done.has(at):
+			continue
+		done[at] = true
+		var tile := corner + Vector2i(at % WIDTH, at / WIDTH)
+		var rest := _distance(tile, to)
+		if rest < least:
+			least = rest
+			best = at
+		if rest == 0 or (not is_goal_free and rest <= 14):
+			break
+		for way in WAYS:
+			var x := at % WIDTH + way.x
+			var y: int = at / WIDTH + way.y
+			if x < 0 or y < 0 or x >= WIDTH or y >= WIDTH:
+				continue
+			var next := x + y * WIDTH
+			if done.has(next) or not _is_open(next, corner, WIDTH, free, can_walk):
+				continue
+			# Not through the corner between two things.
+			if way.x and way.y and not (_is_open(at + way.x, corner, WIDTH, free, can_walk) and _is_open(at + way.y * WIDTH, corner, WIDTH, free, can_walk)):
+				continue
+			var cost: int = costs[at] + (14 if way.x and way.y else 10)
+			if cost < costs.get(next, 1 << 30):
+				costs[next] = cost
+				before[next] = at
+				# Counting the rest one and a half times finds a way much sooner, that is only a little longer.
+				var key := ((1 << 30) - cost - _distance(tile + way, to) * 3 / 2) << 16 | next
+				open.insert(open.bsearch(key), key)
+	var tiles: Array[Vector2i] = []
+	while best != start:
+		tiles.append(corner + Vector2i(best % WIDTH, best / WIDTH))
+		best = before[best]
+	tiles.reverse()
+	return tiles
+
+
+func _is_open(at: int, corner: Vector2i, width: int, free: Dictionary, can_walk: Callable) -> bool:
+	if not free.has(at):
+		free[at] = can_walk.call(corner + Vector2i(at % width, at / width))
+	return free[at]
+
+
+# With steps to all 8 sides, 10 for each tile.
+func _distance(from: Vector2i, to: Vector2i) -> int:
+	var x := absi(from.x - to.x)
+	var y := absi(from.y - to.y)
+	return 10 * maxi(x, y) + 4 * mini(x, y)
 
 
 func has_wool(animal: Animal) -> bool:
@@ -131,7 +212,7 @@ func at(point: Vector2) -> Animal:
 	return best
 
 
-## It leaves its meat, and a sheep that was not shorn some wool.
+## It leaves its meat and hide, and a sheep that was not shorn some wool.
 func kill(animal: Animal) -> void:
 	main.ropes.release(animal)
 	kept.erase(animal.id)
@@ -139,9 +220,19 @@ func kill(animal: Animal) -> void:
 	for chunk in herds:
 		herds[chunk].erase(animal)
 	main.drops.scatter("steak", animal.data.meat, animal.place)
+	main.drops.scatter("hide", animal.data.get("hide", 0), animal.place)
 	if has_wool(animal):
 		main.drops.scatter("wool", 1, animal.place)
 	animal.die()
+
+
+# Uses the same list of times as wool.
+func milk(cow: Animal) -> void:
+	if main.terrain.clock < shorn.get(cow.id, 0.0):
+		main.inventory_screen.say("It has no milk yet")
+		return
+	shorn[cow.id] = main.terrain.clock + MILK_TIME
+	main.inventory.change(main.inventory_screen.selected, "milk bucket")
 
 
 func shear(sheep: Animal) -> void:

@@ -17,7 +17,7 @@ func _initialize() -> void:
 	await _play()
 	place = Vector2i((main.player.position / 16).floor()) + Vector2i(0, -2)
 
-	for kind in main.terrain.Objects.BUILDINGS.size():
+	for kind in [0, 1, 2, 3, 4, 5, 6, 8, 9, 7]:  # the last one stays for the rest of the test
 		_clear()
 		main.terrain.build(kind, place)
 		main.player.position = Vector2(place) * 16 + Vector2(8, 26)
@@ -32,14 +32,14 @@ func _initialize() -> void:
 		# Into every corner and then out through the opening.
 		var floor_area := Rect2(main.room.position - Vector2(main.room.area.x / 2, main.room.area.y), main.room.area)
 		var stayed := true
-		for way in ["move_up", "move_left", "move_down", "move_right", "move_up"] if kind in [0, 1, 3] else ["move_up"]:
+		for way in ["move_up", "move_left", "move_down", "move_right", "move_up"] if kind in [0, 1, 3, 8] else ["move_up"]:
 			await _walk(way, 3.4)
 			stayed = stayed and main.room.is_inside() and floor_area.has_point(main.player.position - Vector2(0, 0.5))
 		_check("house %d: the walls stop her" % kind, stayed)
 		main.player.position = main.room.position - Vector2(0, 20)
 		await _walk("move_down", 1.0)
 		_check("house %d: walking down through the opening leaves" % kind, not main.room.is_inside() and not main.room.visible and absf(main.player.position.x - door.get_center().x) < 1.0 and main.player.collision_mask == 1)
-		if kind < 7:
+		if kind != 7:
 			main.terrain.buildings.clear()
 
 	# The world while she is inside.
@@ -65,6 +65,7 @@ func _initialize() -> void:
 	await create_timer(1.2).timeout
 	_check("things outside are neither seen nor picked up from inside", main.inventory.count("flint") == 0 and not main.drops.list[0].node.visible)
 	_check("dropped things lie on the floor", main.drops.list[1].node.visible and main.drops.list[1].home == main.room.home and main.room.keep_in(main.drops.list[1].place) == main.drops.list[1].place)
+	main.drops.list[0].place.x += 60  # or she picks it up as soon as she is outside
 	await _play()
 	_check("a saved world starts in front of the door", not main.room.is_inside() and main.player.position.distance_to(out) < 0.1)
 	_check("and keeps what lies in the house", main.drops.list.size() == 2 and main.drops.list[1].home == main.terrain.buildings.keys()[0] and main.drops.list[1].amount == 3)
@@ -105,6 +106,11 @@ func _door_middle() -> Vector2:
 
 
 func _clear() -> void:
+	for animal in main.animals.get_children():  # one in front of the door would be marked instead
+		main.animals.remove_child(animal)
+		animal.remove()
+	for chunk in main.animals.herds:
+		main.animals.herds[chunk] = []
 	for y in range(-8, 9):
 		for x in range(-14, 15):
 			var spot := place + Vector2i(x, y)

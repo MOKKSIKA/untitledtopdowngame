@@ -1,5 +1,5 @@
 # Run: godot --headless --path . --script res://tests/pause_test.gd
-# Add "-- close" to end by closing the window instead of the Quit button.
+# Add "-- close" to end by closing the window instead of leaving with the Quit button.
 # Uses its own folder, so it never touches real worlds.
 extends SceneTree
 
@@ -16,6 +16,7 @@ var last_position := Vector2.INF
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
+	Worlds.folder = folder
 	_write(a, '{"name":"A","other":"kept","seed":1,"position":[0,0]}')
 	_write(b, '{"name":"B","position":[5,5]}')
 	_write(broken, "[1")
@@ -25,6 +26,7 @@ func _initialize() -> void:
 	var spot := _player().position
 	_check("player walked", spot.x > 10)
 	_check("world uses the seed from its file", current_scene.terrain.generator.world_seed == 1)
+	_check("an older world keeps its land", current_scene.terrain.generator._rivers.is_empty())
 	await _press_escape()
 	var menu: CanvasLayer = current_scene.get_node("PauseMenu")
 	await _walk("move_right")
@@ -80,11 +82,13 @@ func _initialize() -> void:
 		quit(failed)  # what Godot does after that notification
 	else:
 		await _click("Quit")
+		_check("Quit goes to the worlds, unpaused", current_scene.scene_file_path == "res://menu/worlds.tscn" and not paused)
+		quit(failed)
 
 
 func _finalize() -> void:
 	var saved: Array = JSON.parse_string(FileAccess.get_file_as_string(b)).get("position", [0, 0])
-	_check("position is saved when the game closes", Vector2(saved[0], saved[1]).is_equal_approx(last_position))
+	_check("position is saved on the way out", Vector2(saved[0], saved[1]).is_equal_approx(last_position))
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)

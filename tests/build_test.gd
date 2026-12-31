@@ -17,9 +17,9 @@ func _initialize() -> void:
 	bag.add("stone")
 	_check("rope from 3 flax and 1 stone", bag.craft("rope") and bag.count("flax") == 57 and bag.count("stone") == 0)
 	for i in 6:
-		bag.craft("flax paper")
-	_check("flax paper from 9 flax", bag.count("flax paper") == 6 and bag.count("flax") == 3)
-	_check("blueprint sheet from 3 flax paper, and they stack", bag.craft(SHEET) and bag.craft(SHEET) and bag.count("flax paper") == 0 and bag.slots.has([SHEET, 2]))
+		bag.craft("flax cloth")
+	_check("flax cloth from 6 flax", bag.count("flax cloth") == 6 and bag.count("flax") == 21)
+	_check("blueprint sheet from 2 flax cloth, and they stack", bag.craft(SHEET) and bag.craft(SHEET) and bag.count("flax cloth") == 2 and bag.slots.has([SHEET, 2]))
 	var grouped := []
 	for group in Inventory.RECIPE_GROUPS.values():
 		grouped.append_array(group)
@@ -64,13 +64,48 @@ func _initialize() -> void:
 	Input.action_press("hit")
 	await _frames(3)
 	Input.action_release("hit")
-	_check("nothing is built without materials", main.terrain.buildings.is_empty())
+	_check("without materials it is only a plan", main.terrain.buildings.is_empty() and main.plans.get_child_count() == 1 and main.terrain.can_build(0, place))
+	await _play()
+	main.player.position = Vector2(here) * 16 + Vector2(8, 8)
+	for y in range(-12, 13):
+		for x in range(-14, 15):
+			var spot := here + Vector2i(x, y)
+			var chunk := Vector2i((Vector2(spot) / 32).floor())
+			main.terrain.shown[chunk].get_node("Objects").erase_cell(spot - chunk * 32)
+	_check("still planned after leaving the world", main.plans.get_child_count() == 1 and main.plans.get_child(0).what == "small stone house")
+	await _aim(place)
+	_check("it can be pointed at", main.plans.pointed != null)
+	await _press(MOUSE_BUTTON_RIGHT)
+	_check("a right click does not build it without materials", main.terrain.buildings.is_empty() and main.plans.get_child_count() == 1)
+	main.inventory_screen._select(1)
+	await _frames(2)
+	await _press(MOUSE_BUTTON_LEFT)
+	_check("a click takes it away", main.plans.get_child_count() == 0)
+
+	# The primitive blueprint is used up by a plan.
+	main.inventory.slots[1] = [SHEET, 1]
+	main.builder.chosen[SHEET] = "crafting table"
+	await _aim(place)
+	await _press(MOUSE_BUTTON_LEFT)
+	_check("a plan takes the primitive blueprint and stays", main.plans.get_child_count() == 1 and main.inventory.count(SHEET) == 0)
+	await _press(MOUSE_BUTTON_LEFT)
+	_check("removing it gives that back", main.plans.get_child_count() == 0 and main.inventory.count(SHEET) == 1)
+	await _press(MOUSE_BUTTON_LEFT)
+	main.inventory.add("wood", 10)
+	await _frames(2)
+	await _press(MOUSE_BUTTON_RIGHT)
+	_check("with materials a right click builds it", main.plans.get_child_count() == 0 and main.crates.get_child_count() == 1 and main.inventory.slots.count(null) == 7)
+	main.crates.remove(main.crates.get_child(0))
+	main.inventory_screen._select(0)
+	main.builder.chosen["blueprint"] = "small stone house"
+	await _aim(place)
+	await _press(MOUSE_BUTTON_LEFT)
 	main.inventory.add("wood", 25)
 	main.inventory.add("stone", 20)
 	await _frames(2)
 	Input.action_press("hit")
 	await _frames(3)
-	_check("a click builds it from materials, the blueprint stays", main.terrain.buildings.size() == 1 and main.inventory.count("blueprint") == 1 and main.inventory.count("wood") == 5 and main.inventory.count("stone") == 0)
+	_check("a click builds it from materials, the blueprint stays", main.terrain.buildings.size() == 1 and main.inventory.count("blueprint") == 1 and main.inventory.count("wood") == 5 and main.inventory.count("stone") == 0 and main.plans.get_child_count() == 0)
 	_check("nothing fits on top of it", not main.terrain.can_build(0, place + Vector2i(3, 0)) and main.terrain.can_build(0, place + Vector2i(5, 0)))
 	await _frames(3)
 	Input.action_release("hit")
@@ -147,6 +182,17 @@ func _play() -> void:
 	change_scene_to_file("res://main.tscn")
 	await _frames(4)
 	main = current_scene
+
+
+func _press(button: MouseButton) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		event.position = root.get_final_transform() * main.breaker.aim
+		Input.parse_input_event(event)
+		await create_timer(0.05).timeout
+	await _frames(2)
 
 
 func _click_slot(slot: int) -> void:

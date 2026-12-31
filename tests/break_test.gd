@@ -42,6 +42,10 @@ func _initialize() -> void:
 
 	await _aim(Vector2(0, -60))
 	await _click()
+	_check("a tree does not break by hand", main.terrain.damaged.is_empty() and main.inventory_screen.hint.text.begins_with("Too hard"))
+	main.breaker.cooldown = 0.0
+	main.inventory.slots[0] = ["stone", 1]
+	await _click()
 	_check("wood sounds like wood", main.breaker.wood_hit.playing)
 	_check("one click is one hit", main.terrain.damage(main.breaker.target, 0) == 1)
 	main.breaker.cooldown = 0.0
@@ -56,6 +60,7 @@ func _initialize() -> void:
 	Input.action_press("hit")
 	main.breaker.hit()
 	_check("breaks at 0 hp and drops wood", main.drops.list.size() == 4)
+	main.inventory.slots[0] = null
 	_check("leaves its stump and the top falls", objects.type_of(cell) == "stump" and objects.get_children().any(func(child): return child.get_class() == "Node2D"))
 	await _aim(Vector2(0, -4))
 	_check("still holding the button does not hit the stump", main.breaker.target.type == "stump" and main.terrain.damaged.is_empty())
@@ -93,6 +98,13 @@ func _initialize() -> void:
 	main.inventory.add("stone", 2)
 	main.inventory.add("flax")
 	crafting.list.get_node("stone hammer/Make").pressed.emit()
+	_check("which takes a while and is paid", main.inventory.count("stone hammer") == 0 and main.inventory.count("stone") == 0)
+	var saved = JSON.parse_string(JSON.stringify(crafting.to_data()))
+	crafting.jobs.clear()
+	crafting.load_data(saved)
+	_check("what is being made is kept in the world file", crafting.jobs.get(tile, []).slice(0, 2) == ["stone hammer", 1])
+	main.terrain.clock += main.Inventory.craft_time("stone hammer")
+	await _frames(2)
 	_check("the button makes a hammer", main.inventory.count("stone hammer") == 1 and main.inventory.count("stone") == 0)
 	var escape := InputEventAction.new()
 	escape.action = "ui_cancel"
@@ -107,15 +119,26 @@ func _initialize() -> void:
 	main.player.position.x -= 100
 	await _aim(Vector2(0, -4))
 	main.inventory.slots = [["wood", 2], ["stone", 1], ["flint knife", 1], ["obsidian knife", 1], ["stone hammer", 1], null, null, null]
+	await _aim(Vector2(0, -4))
+	var stump: Dictionary = main.breaker.target
+	for tool in [["copper knife", 1, 1, 1], ["copper hatchet", 5, 1, 1], ["copper pickaxe", 1, 5, 1], ["copper shovel", 1, 1, 3]]:
+		main.inventory.slots[7] = [tool[0], 1]
+		main.inventory_screen._select(7)
+		var strengths := []
+		for kind in [stump, {type = "crucible", crate = true}, {type = "ground"}]:
+			main.breaker.target = kind
+			strengths.append(main.breaker._strength())
+		_check("%s does %s to wood, stone and ground" % [tool[0], tool.slice(1)], strengths == tool.slice(1) and main.breaker._can_fell() == (tool[0] != "copper shovel"))
+	main.inventory.slots[7] = null
+	await _aim(Vector2(0, -4))
 	var before := 0
-	for expected in [[2, 2], [3, 3], [4, 1]]:  # slot, damage to a stump
+	for expected in [[2, 1], [3, 1], [4, 3]]:  # slot, damage to a stump
 		main.inventory_screen._select(expected[0])
 		main.breaker.hit()
 		_check("%s does %d to wood" % [main.inventory_screen.selected_item(), expected[1]], main.terrain.damaged[tile] - before == expected[1])
 		before = main.terrain.damaged[tile]
-	for i in 2:
-		await _frames(2)
-		main.breaker.hit()
+	await _frames(2)
+	main.breaker.hit()
 	await _frames(2)
 	_check("a crafting stump can be broken, and gives the stone back", objects.get_cell_source_id(cell) == -1 and main.drops.list.size() == 1 and main.drops.list[0].item == "stone" and main.terrain.stumps.is_empty())
 	main.inventory.slots.fill(null)
@@ -149,8 +172,21 @@ func _initialize() -> void:
 	await create_timer(1.6).timeout
 	_check("full bag: the stones stay on the ground, and it says so", main.drops.list.reduce(func(sum, drop): return sum + drop.amount, 0) == 4 and main.inventory_screen.hint.text == "No room for stone")
 
+	for expected in [["malachite", 16, "flint knife", "stone hammer"], ["cassiterite", 15, "stone hammer", "copper pickaxe"], ["pyrite", 18, "copper hatchet", "stone hammer"]]:
+		await _put(expected[1], Vector2i(0, 0))
+		main.terrain.damaged.clear()
+		main.breaker.target = {type = expected[0], chunk = chunk, cell = cell}
+		main.inventory.slots[0] = [expected[2], 1]
+		main.breaker.hit()
+		_check("%s is too hard for %s, and it says so" % [expected[0], expected[2]], main.terrain.damaged.is_empty() and main.inventory_screen.hint.text.begins_with("Too hard. It needs"))
+		main.inventory.slots[0] = [expected[3], 1]
+		main.breaker.hit()
+		_check("but not for a %s" % expected[3], main.terrain.damaged.size() == 1)
+	main.breaker.stone_hit.stop()
+	main.breaker.boulder_hit.stop()
 	main.inventory.slots.fill(null)
 	var drops := {}
+	var seeds := 0
 	for i in 40:
 		_clear_drops()
 		await _put(8, Vector2i(0, 0))
@@ -158,13 +194,15 @@ func _initialize() -> void:
 		main.breaker.target = {type = "flax", chunk = chunk, cell = cell}
 		main.breaker.hit()
 		main.breaker.hit()
-		drops[main.drops.list.size()] = true
+		drops[main.drops.list.filter(func(drop): return drop.item == "flax").size()] = true
+		seeds += int(main.drops.list.any(func(drop): return drop.item == "flax seeds"))
 	_check("flax sounds like neither stone nor wood", not main.breaker.stone_hit.playing)
 	await _put(14, Vector2i(0, 0))
 	main.breaker.target = {type = "stone", chunk = chunk, cell = cell}
 	main.breaker.hit()
 	_check("a small stone is heard being hit", main.breaker.stone_hit.playing)
 	_check("flax does not sound like wood", not main.breaker.wood_hit.playing)
+	_check("and sometimes a seed", seeds > 0 and seeds < 40)
 	_check("flax gives 2 or 3", drops.size() == 2 and drops.has(2) and drops.has(3))
 	await create_timer(2.0).timeout
 	print("failed: ", failed)

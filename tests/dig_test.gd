@@ -57,9 +57,12 @@ func _initialize() -> void:
 	_check("soil under all four drawn tiles", _around(grass).all(func(cell): return _drawn(cell).has([1, full])))
 	_check("the grass has the edge of a hole", _around(grass).map(func(cell): return _shape(cell, 4)) == [Ground.SHAPES[7], Ground.SHAPES[11], Ground.SHAPES[13], Ground.SHAPES[14]])
 
-	for pair in [[sand, Ground.WET_SAND], [red, Generator.SAND + Generator.Sand.WET_RED], [white, Generator.SAND + Generator.Sand.WET_WHITE], [clay, Generator.SOIL + Generator.Soil.DARK]]:
+	for pair in [[sand, Ground.WET_SAND], [red, Generator.SAND + Generator.Sand.WET_RED], [white, Generator.SAND + Generator.Sand.WET_WHITE], [clay, Generator.DUG_SOIL + Generator.Soil.CLAY]]:
 		_dig(pair[0])
 		_check("%s uncovers %s" % [main.terrain.codes[pair[0]].x, pair[1]], main.terrain._code_at(pair[0]).x == pair[1])
+
+	_check("dug soil is drawn from the same picture, under the soil around it", _around(clay).all(func(cell): return _drawn(cell)[0] == [5, full] and _shape(cell, 1) != Vector2i(-1, -1)))
+	_check("and still sounds like soil", main.terrain.step_sound_at(Vector2(clay) * 16 + Vector2(8, 8)) == "soil")
 
 	# Every drawn tile has to be what the generator would draw, also where chunks meet and around the world.
 	var corner := Vector2i(0, 0)

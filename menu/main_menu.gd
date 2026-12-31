@@ -5,7 +5,7 @@ const Settings := preload("res://menu/settings.gd")
 
 func _ready() -> void:
 	Settings.apply_saved(get_window())
-	$Center/Items/Worlds.grab_focus()
+	$Art/Worlds.grab_focus()
 
 
 func _on_worlds_pressed() -> void:

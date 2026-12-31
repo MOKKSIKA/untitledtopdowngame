@@ -1,12 +1,13 @@
 extends CanvasLayer
 ## What can be built with a blueprint: pictures in a row at the bottom, to scroll through.
-## With more than one group, these are tabs on the right, and the row appears once one is chosen.
+## Its groups are tabs on the right, and the row appears once one is chosen. The primitive one starts with the workbenches.
 
 const SLOT := Rect2i(52, 4, 24, 24)  # in hotbar.png
 const CARD := Vector2(244, 216)
 const PICTURE := 92.0
 const TAB := Vector2(280, 84)
 const MARGIN := 18
+const SMALL := preload("res://menu/small_font.tres")  # the other one has its lines too close for this size
 const SCROLL := 126  # pixels per step of the wheel
 
 var item := ""  # the blueprint
@@ -30,9 +31,8 @@ func open(blueprint: String) -> void:
 			style.set_content_margin_all(MARGIN)
 	item = blueprint
 	var choices: Array = main.builder.BLUEPRINTS[item]
-	if choices.size() == 1:
+	if item == main.builder.PRIMITIVE and not groups.has(item):
 		groups[item] = choices[0]
-	tabs.visible = choices.size() > 1
 	_clear(tabs)
 	for group in choices:
 		var tab := _new_button(TAB, group == groups.get(item))
@@ -120,7 +120,8 @@ func _new_label(text: String, enough: bool) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 20)
+	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_font_override("font", SMALL)
 	label.add_theme_color_override("font_color", Color(0.95, 0.9, 0.8) if enough else Color(0.95, 0.5, 0.45))
 	return label
 
@@ -129,7 +130,7 @@ func _new_button(big: Vector2, is_picked: bool) -> Button:
 	var button := Button.new()
 	button.custom_minimum_size = big
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 30)
+	button.add_theme_font_size_override("font_size", 20)
 	_set_style(button, is_picked)
 	return button
 

@@ -30,10 +30,13 @@ func _test_rules() -> void:
 	_check("full: still room on a started stack", bag.add("flax") and bag.count("flax") == 22)
 
 	bag.upgrade()
-	_check("upgrade takes its price and adds slots", bag.level == 1 and bag.slots.size() == 16 and bag.count("flax") == 17 and bag.count("rye") == 1)
+	_check("no upgrade without a sack", bag.level == 0)
+	bag.slots[7] = ["sack", 1]
+	bag.upgrade()
+	_check("a sack is used up and adds slots", bag.level == 1 and bag.slots.size() == 16 and bag.count("sack") == 0 and bag.count("flax") == 22 and bag.count("rye") == 1)
 	_check("too few flint: no upgrade", not bag.can_upgrade())
 	bag.upgrade()
-	_check("and nothing is taken", bag.level == 1 and bag.count("flax") == 17)
+	_check("and nothing is taken", bag.level == 1 and bag.count("flax") == 22)
 	for i in 40:
 		bag.add("flax")
 		bag.add("flint")
@@ -92,11 +95,16 @@ func _test_game() -> void:
 	var view: CanvasLayer = current_scene.inventory_screen
 	_check("E opens the inventory, with the hotbar under it", screen.visible and view.hotbar.visible and view.grid.get_child_count() == 24)
 	_check("slots that are not bought yet are locked", _locked(view) == 24)
-	for i in 5:
-		current_scene.inventory.add("flax")
-	current_scene.inventory_screen.upgrade_button.pressed.emit()
-	await _frames(2)
-	_check("the button upgrades it", current_scene.inventory.slots.size() == 16 and _locked(view) == 16)
+	var backpack: TextureRect = view.get_node("%Backpack")
+	_check("the backpack slot is empty and there is nothing to buy yet", backpack.texture == null and not view.upgrade_button.visible)
+	current_scene.inventory.slots[0] = ["flint", 1]
+	current_scene.inventory.slots[1] = ["sack", 1]
+	view._refresh()
+	await _drag(view.hotbar.get_child(0), backpack)
+	_check("only a sack goes into it", current_scene.inventory.level == 0 and current_scene.inventory.slots[0] == ["flint", 1])
+	await _drag(view.hotbar.get_child(1), backpack)
+	_check("the sack stays in the slot, then the button sells more", backpack.texture == Inventory.ITEMS["sack"] and current_scene.inventory.count("sack") == 0 and view.upgrade_button.visible)
+	_check("and gives 8 slots", current_scene.inventory.slots.size() == 16 and _locked(view) == 16)
 	var opening := range(8, 32).filter(func(i): return view._lock(i).is_opening())
 	_check("the locks of the new slots break open", opening == range(8, 16))
 	view.close()

@@ -2,15 +2,16 @@
 
 Top-down 2D survival game. Godot 4.7.2, GDScript only, mobile renderer. Written on 2026-12-30 for whoever works on this next, person or AI.
 
-**Status:** everything listed under "What works" is in the game. 22 of the 23 test files passed on the current code. The 23rd, `settings_test.gd`, was last run in an earlier work session; it needs a real window and goes fullscreen for a moment.
+**Status:** everything listed under "What works" is in the game. 25 of the 26 test files passed on the current code. The 26th, `settings_test.gd`, was last run in an earlier work session; it needs a real window and goes fullscreen for a moment.
 
 **Backup:** the project is in git, with a public copy at https://github.com/MOKKSIKA/untitledtopdowngame. Push after each work session.
 
 ## What works
 
 ### World
-- Generated from a seed: 2048 x 2048 tiles, about 60% ocean, 8–12 continents. It repeats at the edges, so you can walk around it.
-- Each world keeps its seed in its save file.
+- Generated from a seed: 2048 x 2048 tiles, about 60% ocean, 3–6 big continents and a few islands. The sea gets deeper evenly from the coast on. It repeats at the edges, so you can walk around it.
+- About 60 rivers run from inland to the sea, flow together and get wider (`_make_rivers` in `world/world_generator.gd`). Land animals do not cross them by themselves.
+- Each world keeps its seed and its `shape` in its save file. Worlds without a shape were made before the rivers: they keep their 8–12 smaller continents and have no rivers. Shape 3 has larger biomes, regions of stone and patches of exposed stone than shape 2. Malachite is twice as common on limestone and sandstone in every shape. When the land changes again, add a new shape instead of changing one.
 - Chunks of 32 x 32 tiles, built on worker threads and shown one per frame.
 - Dual-grid ground: soils, sands with their wet kinds, grasses, exposed stone, animated see-through water.
 - Trees and rocks turn see-through when she walks behind them. Shrubs shake, drop leaves and rustle.
@@ -27,50 +28,66 @@ Top-down 2D survival game. Godot 4.7.2, GDScript only, mobile renderer. Written 
 | Choose a hotbar slot | 1–8, mouse wheel or click |
 | Pause | Esc |
 
-- Everything that can be broken has hp. Knives are better on plants and wood, the hammer on stone.
+- Everything that can be broken has hp. The obsidian knife needs a copper ingot and is the sharpest knife. Knives are better on plants and animals, the hatchet on wood, the pickaxe on stone, and the stone hammer on both wood and stone. The wrong tool does nothing to hard things and says what is needed: boulders and all ores need the hammer or the copper pickaxe, cassiterite (tin) only breaks with the copper pickaxe (`TOUGH` and `TOUGHEST`). Loose stones, flint, plants, and everything she put down herself break by hand. The numbers are at the top of `world/breaker.gd`.
+- `placabilityui.png` (by the user, 3x3 tiles, green above red) lies on the tiles that whatever she is about to place needs. `builder.gd` cuts it into quarters of tiles, so it fits every size.
+- Fences (2 wood) and gates (4 wood) are built with the blue blueprint, one tile each, only outdoors. `world/fence.gd` picks the picture from `fenceandgate.png` by what is next to it; a gate turns the way its fence runs and opens with a right click. They are kept with the crates. Animals cannot pass, a closed gate stops her too.
+- The user moved the house pictures to `assets/sprites/world/buildings/houses`. Trees and bushes are in `resources/plants/trees` and `bush` now. When files are moved outside of Godot, the paths in `world/object_tiles.tres` have to follow, or no world loads.
+- The blue blueprint also moves houses, workbenches and crates for free: right-click to pick one up, click to put it down, right-click to cancel. It keeps standing until it is put down. What is inside a house is stored in world positions near its door, so `move_building` shifts it along.
+- Crates and workbenches can be put down up to 96 pixels away, also right above, below and beside each other.
+- Trees cannot be broken by hand, only with a stone, flint, knife, hatchet, hammer or pickaxe in hand. Flint and small stones lie on all grass.
 - A broken tree falls and leaves a stump. A stump plus a stone becomes a crafting stump.
 - Plants, trees and berries grow back after 600 seconds of play. Stones do not.
-- Digging with the shovel gives clay. It uncovers soil, or wet sand under dry sand. Stone cannot be dug.
+- Digging with the shovel gives clay. It uncovers a darker, slightly redder version of the same soil (a tint in `ground_tiles.tres`, "Dug soil"), clay soil under grass, or wet sand under dry sand. Stone cannot be dug.
 - Items lie on the ground, slide together into stacks and fly to her when she is close.
-- The inventory has 8 slots, which are the hotbar, and a grid with 24 more that are bought 8 at a time. Their locks break open.
-- The first tab is the inventory, the second one the map. A map item put into its slot is used up and unlocks it. It shows where she has been, also before that, about 3 screens around her. Wheel or buttons zoom, dragging looks around, and houses appear when zoomed in.
+- The inventory has 8 slots, which are the hotbar, and a grid with 24 more. The first 8 come with a sack (1 rope, 3 flax cloth) dragged into the backpack slot under the character (the left one), where it stays for good. The other 16 are still bought with the button, 8 at a time. Their locks break open.
+- The first tab is the inventory, the second one the map. A map item put into its slot is used up and unlocks it. It shows where she has been, also before that, 64 tiles around her. Wheel or buttons zoom, dragging looks around, and houses appear when zoomed in.
+- The map has one pixel for each tile, with patches of soil and stone, but without dug tiles. Tiles are looked up on another thread, and `map.gdshader` gives them their colors. Older maps are kept and get their tiles in the background.
 - Right-clicking the map sets a waypoint with the chosen icon, or removes one. The flags in `assets/sprites/ui/map/waypoints.png` are stand-ins that the user will draw over: 16x16 each, side by side, a wider picture gives more. Waypoints have no names and do not show outside the map.
-- The other 2 tabs show empty pages, and the gear slots around the character are only a picture so far.
-- 12 recipes in 3 tabs. The stump has the 7 basic ones, the crafting table has all of them.
+- The other 2 tabs show empty pages, and the other gear slots around the character are only a picture so far.
+- Recipes are in 3 tabs. The stump has the basic ones, the crafting table all but copper tools (anvil) and cloth (loom). Crafting takes 2 to 4 seconds (`CRAFT_TIMES` in `inventory.gd`, a guess) with a bar; clicking again orders more. It is paid when ordered and goes on while she is away, also after leaving the world. Within 60 pixels it goes into her bag, otherwise it lies next to the workbench. Breaking the bench gives back what is not made yet. Several benches can work at once.
 
 ### Blueprints
 - Everything built with one is paid with materials when it is placed. Right-click with it in hand opens the choice, a row of pictures at the bottom.
-- The primitive one (flax paper) builds the 4 workbenches and is used up. The blue one is never used up, builds the houses too, and has its groups as tabs on the right. It takes cloth, rope, a primitive one and a copper ingot.
+- The primitive one (2 flax cloth, each 6 flax; flax paper is only for maps now) builds the 5 workbenches and the two huts and is used up. The blue one is never used up, builds the houses too, and has its groups as tabs on the right. It takes cloth, rope, a primitive one and a copper ingot.
+- Without enough materials a click puts down a see-through plan (`world/plans.gd`). It blocks nothing and is saved. Right-click builds it once she has everything, left-click without a blueprint in hand removes it. A primitive blueprint is used by the plan and comes back when that is removed.
 - What can be built and what it costs is at the top of `world/builder.gd`. The costs are guesses.
 
 ### Animals
 - 19 kinds that live in fitting biomes, always at the same places of a world. Their behaviour is a table at the top of `world/animal.gd`: shy ones run, hunters chase others, curious ones come to look at her. They cannot hurt her or each other.
-- 15 kinds can be hunted and leave steaks, more for larger ones. Another animal is at that place after 1200 seconds. Raccoon, fox, frog and squirrel cannot be hunted.
+- Every animal has a goal and finds a way there around things (`find_way` in `world/animals.gd`, A* over at most 220 tiles, one search every 2 frames for all animals together). On a leash it follows her into any water; let go there, it returns to the last land it stood on. A pulled rock follows the tracks of its animal and needs a way 3 tiles wide, so it does not fit through a gate.
+- 15 kinds can be hunted and leave steaks, more for larger ones. Deer, wolf, pig and boar also leave 1 hide, cow, ox and crocodile 2, bears 3. Another animal is at that place after 1200 seconds. Raccoon, fox, frog and squirrel cannot be hunted.
 - `world/ropes.gd`: a leash (2 rope) makes any animal follow her, a right click takes it off again, and it slips off beyond 160 pixels. A rope goes from a boulder or limestone to a cow or ox, which then pulls it; a right click on the rock cancels or unties. Ropes and leashes are given back.
 - A rock with a rope on it is taken out of the world and becomes a loose one in `crate.gd` ("boulder 1" and so on), saved with the crates. Animals she put a leash on are saved under "kept" and stay where she leaves them.
-- A stone chisel (stone, flint, wood) carves a boulder into a stone anvil and is not used up. Copper shears (2 copper ingots) are made only at the anvil and give 4-5 wool instead of 2-3. `stonechisel.png` is a temporary picture.
+- A stone chisel (stone, flint, wood) carves a boulder into a stone anvil and is not used up. All copper tools are made only at the anvil. Copper shears give 4-5 wool instead of 2-3.
+- The copper hoe turns grass or soil into farmland by left click (not sand, stone or holes), and the copper watering can, filled at any water, wets a 3x3 patch by right click. It dries after 600 seconds (`WET_TIME` in `world.gd`). Flax seeds (from ripe farmed flax 1 or 2, from wild flax sometimes one) are planted on it by right click. Flax grows only while the ground is wet, 4 stages of 120 seconds (`STAGE_TIME`), then it is ordinary flax to break; the farmland stays. Broken too early it gives the seed back. A shovel or a house removes farmland. Both tools are made at the anvil, their costs are guesses. `inventory/full_watering_can.png` is a copy of the user's can with some blue pixels, a stand-in.
+- The copper bucket fills at any water, or with milk from a cow (every 300 seconds), by right click. Milk can be drunk (25 hunger) and leaves the bucket. Water can only be poured out so far.
+- `stonechisel.png` is a temporary picture.
 - They have one picture each and bounce a little. The user will draw animations; only the duck has them. Its sound is not in the project yet, and hitting an animal is silent.
 - A knife shears a sheep: 2 or 3 wool, back after 600 seconds. Cloth takes 2 wool.
 
 ### Workbenches
-- Crafting table, campfire, crucible and mold. Each needs a blueprint (the user wants that; only the crafting stump does not). They give everything back when broken.
-- They have no screens: right-click with the right thing in hand. Pointing at one says what it needs.
+- Crafting table, campfire, crucible, mold and loom. Each needs a blueprint (the user wants that; only the crafting stump does not). They give everything back when broken.
+- A right click opens the screen of any of them. Campfire, crucible and mold (`inventory/bench_page.gd`) have slots, bars and a button to light or melt, in the place of a crate; things are dragged or right-clicked in and out. The lighter and the charcoal only have to be in the inventory.
+- Loom: cloth is only made there, also leashes, and rope without the stone it takes elsewhere (`LOOM_COSTS`). It costs 10 wood and 1 rope (a guess). Its wheel turns while she works.
 - Campfire: up to 10 wood, lit with flint and pyrite, 15 seconds per wood, makes charcoal. The grey pile is the ash with the charcoal. Up to 5 steaks cook on it, 10 seconds each.
-- Crucible: malachite makes copper, cassiterite tin, both together bronze (ingots work too, for bronze). One charcoal melts it in 20 seconds. It pours by itself into an empty mold on the tile right below it, and waits when there is none.
-- Mold: fills and cools in about 12 seconds, then gives one ingot.
+- Crucible: malachite makes copper, cassiterite tin, both together bronze (ingots work too, for bronze). It holds up to 5 of each metal, and one charcoal melts all of it in 20 seconds. Bronze takes as much copper as tin, the rest stays in. It pours by itself into an empty mold on the tile right below it, and waits when there is none.
+- Mold: fills and cools in about 12 seconds, then gives up to 5 ingots. It has to be emptied before the next pour.
 - They keep working while she is away, but not while the game is closed.
 
 ### Hunger
+- The tall bars at the edges of the screen are energy and mana on the left, health and hunger on the right. `inventory_screen.gd` builds them from `assets/sprites/ui/bars.png` by the user, which has a cap, a middle to stretch and a cap for each, with empty rows between them. Only hunger works, the others are always full because nothing is behind them yet.
 - A full bar lasts 20 minutes of play. Berries and raw steak fill 10%, rye 15%, cooked steak 40%.
 - At zero she faints and wakes at the world's starting point with half a bar. She keeps her things.
 
 ### Houses and crates
-- 8 house designs, built with the blue blueprint. They cannot be broken; the user wants it that way.
-- Right-click the door to go in, walk down to leave. All houses share one interior style, in three widths.
+- 8 house designs, built with the blue blueprint, and a yurt and a mud hut (group "Huts"), which the primitive one builds too. The huts are 3 tiles wide with a room of 5x4. Yurt: 8 hide, 10 wood, 2 rope. Mud hut: 20 clay, 10 wood (guesses). They cannot be broken; the user wants it that way.
+- Right-click the door to go in, walk down to leave. All houses share one interior style, in four widths.
 - Crates hold 16 stacks, stand indoors or outdoors, and give everything back when broken.
 
 ### Menus, saving and sound
-- Main menu, worlds (create, play, delete), settings (volume, fullscreen), pause menu with a Save button.
+- Two fonts by the user in `assets/fonts`, set in `menu/menu_theme.tres`: Pixeled for all normal text, Pixelta only for titles. `text_font.tres` and `small_font.tres` are Pixeled with less space between the lines. It is only sharp in sizes that are a multiple of 5; at 20 its pixels are as big as those of the art. Accented letters are missing in both, those come from a system font. Pixeled has a non-commercial license (FontStruct), and Pixelta names none in the file.
+- The main menu is `assets/sprites/ui/mainmenuscreen.png` by the user. The panels are part of that picture, and `menu/main_menu.tscn` lays invisible buttons and the text over them, so moving a panel means moving its button.
+- Main menu, worlds (create, play, delete), settings (volume, fullscreen), pause menu with a Save button, where Quit goes to the worlds.
 - Autosave every 30 seconds, plus saving on every normal way out. A message at the top says when it saves or fails.
 - Saves go to a second file that then replaces the first, so a crash halfway does not damage the world.
 - Sounds for steps on grass, sand, soil and wood, and for hits, falling trees, boulders, digging, leaves and doors.
@@ -127,11 +144,13 @@ The last lesson about tests: a script error can stop a test halfway and it still
 | `world/objects.gd` | Trees, rocks and plants of one chunk |
 | `world/breaker.gd` | What the mouse points at, hitting and right-clicking; hp and drops of everything |
 | `world/builder.gd` | Preview and placing of houses, crates and workbenches |
+| `world/plans.gd` | See-through plans of what cannot be paid yet |
 | `world/animals.gd`, `world/animal.gd` | Which animals live where, wool; what each one does |
 | `inventory/build_menu.gd` | Choice of what to build |
 | `world/room.gd` | House interiors |
 | `world/crate.gd`, `world/crates.gd` | Crates and workbenches: sizes, placing, saving |
 | `world/bench.gd` | What the workbenches do |
+| `inventory/bench_page.gd`, `inventory/crafting_screen.gd` | Screens of the workbenches |
 | `world/drops.gd` | Items on the ground |
 | `player/hunger.gd` | Hunger, food, fainting |
 | `inventory/inventory.gd` | Items, recipes, slots |

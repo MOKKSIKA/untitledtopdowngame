@@ -1,13 +1,14 @@
 extends Node2D
 ## The inside of a house. It covers the world around the door while she is in there.
 
-const SHEET := preload("res://assets/sprites/world/buildings/interior1.png")
+const SHEET := preload("res://assets/sprites/world/buildings/houses/interior1.png")
 const WALLPAPER := Rect2(48, 16, 16, 32)
 const FLOOR := Rect2(48, 0, 16, 16)
 const FRAME := Rect2(13, 13, 22, 22)
 const EDGE := 3  # pixels, how thick the frame is
 const SKIRTING := Rect2(16, 13, 16, 3)  # the frame's upper edge, along the foot of the wall
 const SIZES := {0: Vector2i(7, 5), 5: Vector2i(8, 5), 10: Vector2i(8, 5), 15: Vector2i(12, 5)}  # atlas x of the house -> tiles of floor
+const HUT := Vector2i(5, 4)
 const TILE := 16
 const WALL := 2 * TILE
 const EXIT := Vector2(24, 10)  # pixels, the opening at the bottom
@@ -44,7 +45,8 @@ func enter(item: Dictionary) -> void:
 	var front: Vector2 = main.terrain.foot_of(item) + Vector2(0, 14)
 	doorstep = player.position if player.test_move(Transform2D(0, front), Vector2.ZERO, null, 0.08, true) else front
 	home = main.terrain.tile_of(item)
-	area = SIZES[main.terrain.Objects.BUILDINGS[main.terrain.buildings[home]].y] * TILE
+	var kind: int = main.terrain.buildings[home]
+	area = (HUT if kind >= main.terrain.Objects.HUTS else SIZES[main.terrain.Objects.BUILDINGS[kind].y]) * TILE
 	position = front.round()
 	_place_walls()
 	queue_redraw()

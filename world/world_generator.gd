@@ -17,6 +17,20 @@ const MIN_CONTINENTS := 8
 const MAX_CONTINENTS := 12
 const CONTINENT_CELLS := MAP * MAP / 100  # land covering 1% of the world counts as a continent
 
+# Worlds made before there were rivers keep the first shape, so nothing she built ends up in the sea.
+# The third has larger biomes, regions of stone and patches of exposed stone.
+const NEWEST_SHAPE := 3
+const MIN_BIG_CONTINENTS := 3
+const MAX_BIG_CONTINENTS := 5
+const ISLAND_CELLS := 12  # smaller pieces of land are left out
+const SLOPE := 0.05  # how fast the land rises from the coast and the sea gets deeper, per cell
+const RIVER_CELLS := 80  # land for each river
+const RIVER_INLAND := 3.0  # cells from the coast where one can begin
+const RIVER_APART := 6.0  # cells between two beginnings
+const RIVER_WIDTH := [2.6, 7.0]  # tiles from the middle to the bank, least and most
+const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+const CORNERS: Array[Vector2i] = [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]
+
 # Ground codes: tile set source * 16 + block, the same order ground.gd uses.
 const NONE := 255
 const SHALLOW := 0
@@ -26,6 +40,7 @@ const SOIL := 16
 const SAND := 32
 const STONE := 48
 const GRASS := 64
+const DUG_SOIL := 80  # the same soils, darker. Never generated, see world.gd
 enum Soil {VOLCANIC, DARK, FERTILE, CLAY, PEAT, CHALKY, RED}
 enum Sand {NORMAL, WET, RED, WET_RED, WHITE, WET_WHITE}  # the wet kind always follows the dry one
 enum Stone {GRANITE, LIMESTONE, SANDSTONE, SLATE, BASALT}
@@ -53,6 +68,7 @@ const OBSIDIAN := [Vector3i(17, 0, 0), Vector3i(17, 1, 0), Vector3i(17, 2, 0)]
 const PYRITE := [Vector3i(18, 0, 0), Vector3i(18, 2, 0)]
 const QUARTZ := [Vector3i(19, 0, 0), Vector3i(19, 1, 0), Vector3i(19, 2, 0)]
 const SULFUR := [Vector3i(20, 0, 0), Vector3i(20, 1, 0), Vector3i(20, 2, 0)]
+const LOOSE_STONES := 10  # of 1024 grass tiles have flint or a stone, on top of the plants of the biome
 
 # Four temperatures (cold to hot) times three moistures (dry to wet).
 # trees: chance in 255 for each 4x4 tile block. plants: chance in 1023 for each tile.
@@ -82,8 +98,8 @@ const SAVANNA_FOREST := 13
 # What can be found on exposed stone, by type of stone.
 const STONE_OBJECTS := [
 	[PEBBLES, LARGE_ROCK, QUARTZ, CASSITERITE],
-	[LIMESTONE, LIMESTONE, FLINT, MALACHITE],
-	[PEBBLES, LARGE_ROCK, SALT, MALACHITE],
+	[LIMESTONE, MALACHITE, FLINT, MALACHITE],
+	[MALACHITE, LARGE_ROCK, SALT, MALACHITE],
 	[PEBBLES, LARGE_ROCK, PYRITE, QUARTZ],
 	[OBSIDIAN, OBSIDIAN, SULFUR, LARGE_ROCK],
 ]
@@ -92,19 +108,35 @@ var world_seed: int
 var continent_count: int
 var _continents: PackedFloat32Array
 var _climate: PackedFloat32Array  # moisture; read at other offsets for temperature and geology
-var _detail: PackedFloat32Array  # small shapes: coastlines, patches of soil and stone, clearings
+var _ragged := 0.1  # how much detail changes the coast
+var _rivers: PackedByteArray  # for each tile its ground code + 1 where a river is, empty in the first shape
+var _detail: PackedFloat32Array  # small shapes: coastlines, patches of soil, clearings
+var _patches: PackedFloat32Array  # exposed stone; the same as the detail before the third shape
+var _bare := 0.92  # stone is exposed where the patches are above this
 
 
-func _init(seed_value: int) -> void:
+func _init(seed_value: int, shape := NEWEST_SHAPE) -> void:
 	world_seed = seed_value
 	_detail = _noise_map(hash(Vector2i(seed_value, -2)), DETAIL_SIZE, 0.03, 2)
+	_patches = _detail
+	if shape > 2:
+		_patches = _noise_map(hash(Vector2i(seed_value, -3)), DETAIL_SIZE, 0.015, 2)
+		_bare = 0.9
 	# A seed that gives too few or too many continents tries again; the same seed always ends the same way.
 	for attempt in 100:
-		_continents = _noise_map(hash(Vector2i(seed_value, attempt)), MAP, 0.055, 4)
+		if shape == 1:
+			_continents = _noise_map(hash(Vector2i(seed_value, attempt)), MAP, 0.055, 4)
+		else:
+			_ragged = 0.06
+			_continents = _noise_map(hash(Vector2i(seed_value, attempt)), MAP, 0.03, 3)
+			if not _even_out():
+				continue
 		continent_count = _count_continents()
-		if continent_count >= MIN_CONTINENTS and continent_count <= MAX_CONTINENTS:
+		if shape > 1 or (continent_count >= MIN_CONTINENTS and continent_count <= MAX_CONTINENTS):
 			break
-	_climate = _noise_map(hash(Vector2i(seed_value, -1)), MAP, 0.035, 2)
+	if shape > 1:
+		_make_rivers()
+	_climate = _noise_map(hash(Vector2i(seed_value, -1)), MAP, 0.021 if shape > 2 else 0.035, 2)
 
 
 # Seamless noise, spread evenly over 0..1. That makes every limit below a share of the world:
@@ -156,6 +188,194 @@ func _count_continents() -> int:
 	return count
 
 
+# One ocean without specks of land or lakes, that gets deeper evenly from the coast on.
+# The continent map becomes the distance to the coast, in cells. False when there are too few or too many continents.
+func _even_out() -> bool:
+	var land := PackedByteArray()
+	for value in _continents:
+		land.append(int(value >= OCEAN))
+	var pieces := _pieces(land)
+	var ocean := 0
+	var continents := 0
+	for piece in pieces:
+		if not land[piece[0]]:
+			ocean = maxi(ocean, piece.size())
+		elif piece.size() >= CONTINENT_CELLS:
+			continents += 1
+	for piece in pieces:
+		var is_land := land[piece[0]] == 1
+		if piece.size() < (ISLAND_CELLS if is_land else ocean):
+			for i in piece:
+				land[i] = int(not is_land)
+				_continents[i] = OCEAN + (-0.01 if is_land else 0.01)
+
+	if continents < MIN_BIG_CONTINENTS or continents > MAX_BIG_CONTINENTS:
+		return false
+
+	var distance := PackedFloat32Array()
+	distance.resize(MAP * MAP)
+	distance.fill(MAP)
+	for i in MAP * MAP:
+		for side in SIDES:
+			var next := _beside(i, side)
+			if land[next] != land[i]:  # the coast is between them, closer to the one that is nearer to its height
+				var height := absf(_continents[i] - OCEAN) + 0.001
+				distance[i] = minf(distance[i], height / (height + absf(_continents[next] - OCEAN) + 0.001))
+	# Over the map from both ends; twice, because it goes on past the edges.
+	for i in range(MAP * MAP * 2) + range(MAP * MAP * 2 - 1, -1, -1):
+		var at: int = i % (MAP * MAP)
+		var least := distance[at]
+		for side in SIDES:
+			least = minf(least, distance[_beside(at, side)] + 1.0)
+		for corner in CORNERS:
+			least = minf(least, distance[_beside(at, corner)] + 1.414)
+		distance[at] = least
+	for i in MAP * MAP:
+		_continents[i] = OCEAN + distance[i] * SLOPE * (1 if land[i] else -1)
+	return true
+
+
+# All connected areas of land and of water, as cells.
+func _pieces(land: PackedByteArray) -> Array[PackedInt32Array]:
+	var pieces: Array[PackedInt32Array] = []
+	var seen := PackedByteArray()
+	seen.resize(land.size())
+	for start in land.size():
+		if seen[start]:
+			continue
+		seen[start] = 1
+		var piece := PackedInt32Array([start])
+		var next := 0
+		while next < piece.size():
+			for side in SIDES:
+				var i := _beside(piece[next], side)
+				if not seen[i] and land[i] == land[start]:
+					seen[i] = 1
+					piece.append(i)
+			next += 1
+		pieces.append(piece)
+	return pieces
+
+
+func _beside(cell: int, offset: Vector2i) -> int:
+	return posmod(cell / MAP + offset.y, MAP) * MAP + posmod(cell % MAP + offset.x, MAP)
+
+
+# Every cell on land knows the easiest way to the sea. Rivers follow it, so they always arrive there and flow together.
+func _make_rivers() -> void:
+	var down := PackedInt32Array()  # the next cell on the way to the sea
+	down.resize(MAP * MAP)
+	down.fill(-1)
+	var costs := PackedInt32Array()
+	costs.resize(MAP * MAP)
+	costs.fill(1 << 30)
+	var open := PackedInt64Array()  # sorted, the lowest cost at the end
+	var inland := PackedInt32Array()
+	var land := 0
+	for i in MAP * MAP:
+		var height := (_continents[i] - OCEAN) / SLOPE
+		land += int(height > 0.0)
+		if height < -1.5:
+			costs[i] = 0
+			if height > -3.5:
+				open.append(-i - 1)
+		elif height >= RIVER_INLAND:
+			inland.append(i)
+	open.sort()
+	while open:
+		var key := -open[-1] - 1
+		open.resize(open.size() - 1)
+		var at := int(key & 0xFFFF)
+		if key >> 16 > costs[at]:
+			continue
+		for way in SIDES + CORNERS:
+			var next := _beside(at, way)
+			# Uneven, so rivers bend.
+			var cost := costs[at] + (10 if way.x == 0 or way.y == 0 else 14) * (1 + _random(next, 0) % 9)
+			if cost < costs[next]:
+				costs[next] = cost
+				down[next] = at
+				var entry := -((cost << 16) | next) - 1
+				open.insert(open.bsearch(entry), entry)
+
+	# From far inland first, so there are long ones.
+	var order := []
+	for cell in inland:
+		order.append([-_continents[cell] / SLOPE + _random(cell, 1) % 1000 * 0.004, cell])
+	order.sort()
+	var starts: Array[int] = []
+	for entry in order:
+		var cell: int = entry[1]
+		if starts.size() >= land / RIVER_CELLS:
+			break
+		if starts.all(func(other): return _cells_between(cell, other) >= RIVER_APART):
+			starts.append(cell)
+	var flow := {}  # cell -> how much water comes through, it gets more on the way
+	var above := {}  # cell -> the one the most water comes from
+	for start in starts:
+		var cell := start
+		var amount := 1.0
+		while cell >= 0:
+			flow[cell] = flow.get(cell, 0.0) + amount
+			amount += 0.3
+			cell = down[cell]
+	for cell: int in flow:
+		var next := down[cell]
+		if next >= 0 and (not above.has(next) or flow[cell] > flow[above[next]]):
+			above[next] = cell
+
+	_rivers.resize(SIZE * SIZE)
+	for cell: int in flow:
+		var next := down[cell]
+		if next < 0:
+			continue
+		var from := _river_point(cell)
+		var to := from + _way_between(cell, next)
+		var before := from + (_way_between(cell, above[cell]) if above.has(cell) else from - to)
+		var after := to + (_way_between(next, down[next]) if down[next] >= 0 else to - from)
+		var steps := ceili(from.distance_to(to))
+		for i in steps:
+			var part := float(i) / steps
+			_dig_river(from.cubic_interpolate(to, before, after, part), lerpf(_river_width(flow[cell]), _river_width(flow[next]), part))
+
+
+func _random(cell: int, salt: int) -> int:
+	return hash(Vector3i(cell, salt, world_seed)) & 0xFFFF
+
+
+func _cells_between(a: int, b: int) -> float:
+	var x := absi(a % MAP - b % MAP)
+	var y := absi(a / MAP - b / MAP)
+	return Vector2(mini(x, MAP - x), mini(y, MAP - y)).length()
+
+
+# Somewhere in the cell, in tiles.
+func _river_point(cell: int) -> Vector2:
+	return Vector2(cell % MAP, cell / MAP) * CELL + Vector2(_random(cell, 2) % 11 - 5, _random(cell, 3) % 11 - 5)
+
+
+# From the point in one cell to that in the next, also over the edge of the world.
+func _way_between(cell: int, next: int) -> Vector2:
+	var way := _river_point(next) - _river_point(cell)
+	return Vector2(wrapf(way.x, -SIZE / 2.0, SIZE / 2.0), wrapf(way.y, -SIZE / 2.0, SIZE / 2.0))
+
+
+func _river_width(water: float) -> float:
+	return minf(RIVER_WIDTH[0] + (water - 1.0) * 0.35, RIVER_WIDTH[1])
+
+
+# Deeper in the middle, so its blue shows where it goes.
+func _dig_river(middle: Vector2, width: float) -> void:
+	var reach := ceili(width)
+	var tile := Vector2i(middle.round())
+	for y in range(tile.y - reach, tile.y + reach + 1):
+		for x in range(tile.x - reach, tile.x + reach + 1):
+			var away := Vector2(x, y).distance_to(middle)
+			if away <= width:
+				var i := posmod(y, SIZE) * SIZE + posmod(x, SIZE)
+				_rivers[i] = maxi(_rivers[i], (MEDIUM if away < width - 1.4 else SHALLOW) + 1)
+
+
 # Coarse map value at a tile, blended between the nearest points. Offsets may be any positive number.
 func _sample(map: PackedFloat32Array, x: int, y: int) -> float:
 	var x0 := x / CELL % MAP
@@ -172,7 +392,7 @@ func _detail_at(x: int, y: int) -> float:
 
 # How far above the coast the continent map is, negative in the ocean. Detail makes the coast ragged.
 func _land_at(x: int, y: int) -> float:
-	return _sample(_continents, x, y) + (_detail_at(x, y) - 0.5) * 0.1 - OCEAN
+	return _sample(_continents, x, y) + (_detail_at(x, y) - 0.5) * _ragged - OCEAN
 
 
 # Geological regions: large areas that share one type of stone. Each type gets a fifth of the world.
@@ -238,6 +458,8 @@ func _raw_tile(x: int, y: int) -> Vector3i:
 	var land := _land_at(x, y)
 	if land < 0.0:
 		return Vector3i(SHALLOW if land > -0.06 else MEDIUM if land > -0.17 else DEEP, NONE, -1)
+	if _rivers and _rivers[y * SIZE + x]:
+		return Vector3i(_rivers[y * SIZE + x] - 1, NONE, -1)
 
 	# Cold at the top and bottom edge, which are the same place, and hot in the middle.
 	var temperature := 1.0 - absf(2.0 * y / SIZE - 1.0) + (_sample(_climate, x + 1024, y + 400) - 0.5) * 0.25
@@ -260,7 +482,7 @@ func _raw_tile(x: int, y: int) -> Vector3i:
 			ground = SAND + Sand.RED
 	elif _detail_at(x + 171, y + 293) > 0.88:
 		ground = SOIL + soil
-	return Vector3i(ground, STONE + stone if _detail_at(x + 389, y + 97) > 0.92 else NONE, biome)
+	return Vector3i(ground, STONE + stone if _patches[(y + 97) % DETAIL_SIZE * DETAIL_SIZE + (x + 389) % DETAIL_SIZE] > _bare else NONE, biome)
 
 
 ## Plant, tree, rock or ore standing on a tile, or x = -1 for nothing.
@@ -279,6 +501,8 @@ func get_object(x: int, y: int, tile: Vector3i) -> Vector3i:
 			return _pick(biome.tree_types, block >> 6)
 	if chance < biome.plants:
 		return _pick(biome.plant_types, roll)
+	if tile.x >= GRASS and chance < biome.plants + LOOSE_STONES:
+		return _pick([FLINT, PEBBLES], roll)
 	return Vector3i(-1, 0, 0)
 
 

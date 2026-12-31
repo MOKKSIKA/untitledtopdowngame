@@ -15,16 +15,20 @@ const RESOURCES := {  # type in object_tiles.tres -> hp, item it drops, how many
 	"campfire": [6, "campfire", 1],
 	"crucible": [10, "crucible", 1],
 	"mold": [4, "mold", 1],
+	"loom": [8, "loom", 1],
 	"stone anvil": [12, "stone anvil", 1],
 	"boulder 1": [12, "stone", 4],
 	"boulder 2": [12, "stone", 4],
 	"limestone rock 1": [12, "limestone", 3],
 	"limestone rock 2": [12, "limestone", 3],
-	"ground": [3, "clay", 1],  # only with a shovel
+	"fence": [4, "wood", 2],
+	"gate": [6, "wood", 4],
+	"ground": [3, "clay", 1],  # only with a shovel. A hoe makes farmland of it instead
 	"blueberry": [2, "blueberry", 2],
 	"raspberry": [2, "raspberry", 2],
 	"bush": [2, "blueberry", 0],  # already picked
 	"flax": [2, "flax", 2, 3],
+	"flax crop": [1, "flax seeds", 1],  # not ripe yet
 	"rye": [2, "rye", 1],
 	"flint": [3, "flint", 1],
 	"stone": [3, "stone", 1],
@@ -38,13 +42,27 @@ const RESOURCES := {  # type in object_tiles.tres -> hp, item it drops, how many
 	"cassiterite": [14, "cassiterite", 3],
 	"pyrite": [14, "pyrite", 3],
 }
+const TREES := ["birch", "oak", "pine", "redwood", "spruce", "willow"]
+const ROCKS := ["stone", "flint"]  # these and tools are hard enough for a tree
 const BERRIES := ["blueberry", "raspberry"]
 const DAMAGE := 1  # with bare hands or the wrong tool
-const KNIVES := {"flint knife": 2, "obsidian knife": 3}  # damage to plants, trees and stumps
-const HAMMERS := {"stone hammer": 3}  # damage to stone
+const KNIVES := {"flint knife": 2, "copper knife": 4, "obsidian knife": 6}  # damage to plants and animals
+const AXES := {"stone hammer": 3, "copper hatchet": 5}  # damage to wood. The hammer is a pickaxe and a hatchet in one
+const WOODEN := ["crafting stump", "crate", "crafting table", "campfire", "loom"]  # and everything that gives wood
+const HAMMERS := {"stone hammer": 3, "copper pickaxe": 5}  # damage to stone
+const TOUGH := ["large rock", "limestone", "salt", "malachite", "pyrite", "quartz", "sulfur", "obsidian", "boulder 1", "boulder 2", "limestone rock 1", "limestone rock 2"]  # only break with one of HAMMERS
+const TOUGHEST := ["cassiterite"]  # only with the pickaxe
+const PICKAXE := "copper pickaxe"
 const SHEARS := "copper shears"  # give more wool than a knife
 const STONE_BENCHES := ["crucible", "mold", "stone anvil", "boulder 1", "boulder 2", "limestone rock 1", "limestone rock 2"]
-const SHOVEL := "stone shovel"
+const SHOVELS := {"stone shovel": 1, "copper shovel": 3}  # damage to the ground
+const BUCKET := "copper bucket"
+const HOE := "copper hoe"
+const HOE_DAMAGE := 3  # to the ground, one hit is enough
+const FULL_CAN := "full watering can"
+const FILLS := {BUCKET: "water bucket", "copper watering can": FULL_CAN}
+const SEEDS := "flax seeds"
+const WILD_SEEDS := 0.35  # chance that wild flax leaves one
 const HIT_TIME := 0.35  # seconds between hits
 # Seconds, skips the quiet start of a sound so it is heard right with the hit.
 const WOOD_HIT_START := 0.17
@@ -68,6 +86,9 @@ var aim := Vector2.ZERO  # mouse position on the screen
 var cooldown := 0.0
 var released := true  # the button, since something broke: so a stump is not hit right after its tree
 var time := 0.0
+var over_water := false
+var over_field := false
+var over_plot := false
 
 @onready var frame: NinePatchRect = $Frame
 @onready var wood_hit: AudioStreamPlayer = $WoodHit
@@ -112,10 +133,26 @@ func _process(delta: float) -> void:
 			main.inventory_screen.say(target.crate.hint())
 		elif target.type == "sheep" and main.animals.has_wool(target.animal):
 			main.inventory_screen.say("Right-click to shear it" if can_shear() else "Shear it with a knife or shears")
+		elif target.type == "cow" and main.inventory_screen.selected_item() == BUCKET:
+			main.inventory_screen.say("Right-click to milk it")
 		elif target.type in BERRIES:
 			main.inventory_screen.say("Right-click to pick the berries")
+		elif target.type == "flax crop" and main.terrain.fields[main.terrain.tile_of(target)] == 0:
+			main.inventory_screen.say("It needs water to grow")
 		elif _can_make_crafting():
 			main.inventory_screen.say("Right-click to make a crafting stump")
+	var fills: bool = not busy and _can_fill(point)
+	if fills and not over_water:
+		main.inventory_screen.say("Right-click to fill it")
+	over_water = fills
+	var waters: bool = not busy and _can_water(point)
+	if waters and not over_field:
+		main.inventory_screen.say("Right-click to water it")
+	over_field = waters
+	var plants: bool = not busy and _can_plant(point)
+	if plants and not over_plot:
+		main.inventory_screen.say("Right-click to plant it")
+	over_plot = plants
 	visible = not target.is_empty()
 	if target.is_empty():
 		return
@@ -132,6 +169,9 @@ func _process(delta: float) -> void:
 
 
 func _find(point: Vector2) -> Dictionary:
+	var held: String = main.inventory_screen.selected_item()
+	if main.crates.Crate.KINDS.has(held) and main.crates.can_place(main.crates.snap(point), held):
+		return {}  # also behind something tall
 	var crate: Node2D = main.crates.at(point)
 	if crate:
 		return {type = crate.item, crate = crate}
@@ -145,8 +185,10 @@ func _find(point: Vector2) -> Dictionary:
 		return main.terrain.find_door(found, point)  # nothing else of a house can be used, and nothing behind it can be reached
 	if main.crates.Crate.KINDS.has(main.inventory_screen.selected_item()):
 		return {}  # a click puts it down
-	if found.is_empty() and main.inventory_screen.selected_item() == SHOVEL:
+	if found.is_empty() and SHOVELS.has(main.inventory_screen.selected_item()):
 		return main.terrain.find_ground(point, REACH)
+	if found.is_empty() and held == HOE:
+		return main.terrain.find_ground(point, REACH, true)
 	return found
 
 
@@ -159,6 +201,10 @@ func hit() -> void:
 			released = false
 			target = {}
 			visible = false
+		return
+	var needed := _needed()
+	if needed:
+		main.inventory_screen.say("Too hard. " + needed)
 		return
 	if target.has("crate"):
 		if target.crate.is_rock():
@@ -188,11 +234,33 @@ func hit() -> void:
 		return
 	if is_boulder:
 		boulder_break.play()
-	main.drops.scatter(resource[1], randi_range(resource[2], resource.back()), main.terrain.foot_of(target))
+	if not target.has("hoed"):
+		main.drops.scatter(resource[1], randi_range(resource[2], resource.back()), main.terrain.foot_of(target))
+	if target.type == "flax":
+		var seeds := randi_range(1, 2) if main.terrain.crops.has(main.terrain.tile_of(target)) else int(randf() < WILD_SEEDS)
+		main.drops.scatter(SEEDS, seeds, main.terrain.foot_of(target))
+	main.crafting_screen.cancel(main.terrain.tile_of(target), main.terrain.foot_of(target))
 	main.terrain.remove(target)
 	released = target.type == "ground"  # holding the button digs on where the mouse goes
 	target = {}
 	visible = false
+
+
+# What to do when it can not be broken with what she holds, otherwise "".
+func _needed() -> String:
+	var held: String = main.inventory_screen.selected_item()
+	if target.type in TREES and not _can_fell():
+		return "Hit it with a stone or flint"
+	if target.type in TOUGH and not HAMMERS.has(held):
+		return "It needs a stone hammer"
+	if target.type in TOUGHEST and held != PICKAXE:
+		return "It needs a copper pickaxe"
+	return ""
+
+
+func _can_fell() -> bool:
+	var held: String = main.inventory_screen.selected_item()
+	return held in ROCKS or KNIVES.has(held) or AXES.has(held) or HAMMERS.has(held)
 
 
 func _is_stone() -> bool:
@@ -200,8 +268,14 @@ func _is_stone() -> bool:
 
 
 func _strength() -> int:
-	var tools := HAMMERS if _is_stone() else KNIVES
-	return tools.get(main.inventory_screen.selected_item(), DAMAGE)
+	var held: String = main.inventory_screen.selected_item()
+	if target.type == "ground":
+		return HOE_DAMAGE if held == HOE else SHOVELS.get(held, DAMAGE)
+	if _is_stone():
+		return HAMMERS.get(held, DAMAGE)
+	if target.type in WOODEN or RESOURCES[target.type][1] == "wood":
+		return AXES.get(held, DAMAGE)
+	return KNIVES.get(held, DAMAGE)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -213,12 +287,25 @@ func interact() -> void:
 	if main.is_screen_open():
 		return
 	var tie: Array = main.ropes.action(target)
-	if target.is_empty():
-		main.hunger.eat()
+	var point := get_canvas_transform().affine_inverse() * aim
+	if _can_water(point):  # also with a plant on it
+		main.terrain.water(_field_at(point))
+		main.inventory.change(main.inventory_screen.selected, FILLS.find_key(FULL_CAN))
+	elif target.is_empty():
+		if _can_fill(point):
+			main.inventory.change(main.inventory_screen.selected, FILLS[main.inventory_screen.selected_item()])
+		elif _can_plant(point):
+			main.inventory.remove_from(main.inventory_screen.selected, 1)
+			main.terrain.plant(_field_at(point))
+		elif main.inventory_screen.selected_item() == "water bucket":
+			main.inventory.change(main.inventory_screen.selected, BUCKET)
+			main.inventory_screen.say("Poured out the water")
+		else:
+			main.hunger.eat()
 	elif tie.size() == 2:
 		tie[1].call()
 	elif target.type == "crafting stump":
-		main.crafting_screen.open(main.terrain.target_rect(target).get_center())
+		main.crafting_screen.open(main.terrain.target_rect(target).get_center(), "stump", main.terrain.tile_of(target))
 	elif target.type == "crate":
 		main.crates.open(target.crate)
 	elif target.has("crate"):
@@ -229,6 +316,8 @@ func interact() -> void:
 		visible = false
 	elif target.type == "sheep" and can_shear() and main.animals.has_wool(target.animal):
 		main.animals.shear(target.animal)
+	elif target.type == "cow" and main.inventory_screen.selected_item() == BUCKET:
+		main.animals.milk(target.animal)
 	elif target.type in BERRIES:
 		var amount := randi_range(RESOURCES[target.type][2], RESOURCES[target.type].back())
 		if main.inventory.add(target.type, amount):
@@ -241,6 +330,36 @@ func interact() -> void:
 		main.terrain.make_crafting(target)
 	else:
 		main.hunger.eat()
+
+
+# With an empty bucket or watering can, at any water she can reach.
+func _can_fill(point: Vector2) -> bool:
+	if not FILLS.has(main.inventory_screen.selected_item()) or main.room.is_inside() or main.inventory_screen.is_on_hotbar(aim) or not target.is_empty():
+		return false
+	var tile := Vector2i((point / main.terrain.TILE).floor())
+	return point.distance_to(main.player.position) < REACH and main.terrain.natural_code(main.terrain.inside(tile)).x < main.terrain.Generator.SOIL
+
+
+func _can_water(point: Vector2) -> bool:
+	if main.inventory_screen.selected_item() != FULL_CAN or main.room.is_inside() or main.inventory_screen.is_on_hotbar(aim) or not (target.is_empty() or _is_crop()):
+		return false
+	return point.distance_to(main.player.position) < REACH and main.terrain.fields.has(main.terrain.inside(_field_at(point)))
+
+
+func _can_plant(point: Vector2) -> bool:
+	if main.inventory_screen.selected_item() != SEEDS or main.room.is_inside() or main.inventory_screen.is_on_hotbar(aim) or not target.is_empty():
+		return false
+	var tile := _field_at(point)
+	return point.distance_to(main.player.position) < REACH and main.terrain.fields.has(main.terrain.inside(tile)) and main.terrain.is_free(tile)
+
+
+func _is_crop() -> bool:
+	return target.has("chunk") and main.terrain.crops.has(main.terrain.tile_of(target))
+
+
+# The tile under a point, or the one of the crop drawn there, which can be taller.
+func _field_at(point: Vector2) -> Vector2i:
+	return main.terrain.tile_of(target) if _is_crop() else Vector2i((point / main.terrain.TILE).floor())
 
 
 func can_shear() -> bool:

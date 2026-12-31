@@ -16,6 +16,7 @@ var autosave := Timer.new()
 @onready var drops := $Drops
 @onready var crafting_screen := $CraftingScreen
 @onready var builder := $Builder
+@onready var plans := $Plans
 @onready var build_menu := $BuildMenu
 @onready var animals := $Animals
 @onready var ropes := $Ropes
@@ -28,7 +29,11 @@ var autosave := Timer.new()
 func _ready() -> void:
 	_load_world()
 	# Without a usable world file, for example when this scene is started on its own, there is always the same world.
-	terrain.start(int(world.seed) if world else 1)
+	if world:
+		var shape = world.get("shape")
+		terrain.start(int(world.seed), clampi(int(shape), 1, terrain.Generator.NEWEST_SHAPE) if shape is float else 1)
+	else:
+		terrain.start(1)
 	player.ground_at = func(point): return "wood" if room.is_inside() else terrain.step_sound_at(point)
 	var saved = world.get("position") if world else null
 	if saved is Array and saved.size() == 2 and saved[0] is float and saved[1] is float:
@@ -39,11 +44,16 @@ func _ready() -> void:
 		inventory.load_data(world.get("inventory"))
 		if world.get("time") is float:
 			terrain.clock = world.time
+			terrain.grown_at = world.time
 		_load_picked(world.get("picked"))
 		_load_buildings(world.get("buildings"))
 		_load_dug(world.get("dug"))
+		_load_fields(world.get("fields"))
+		_load_crops(world.get("crops"))
 		drops.load_data(world.get("drops"))
 		crates.load_data(world.get("crates"))
+		crafting_screen.load_data(world.get("crafts"))
+		plans.load_data(world.get("plans"))
 		animals.load_data(animals.shorn, world.get("shorn"))
 		animals.load_data(animals.hunted, world.get("hunted"))
 		animals.load_kept(world.get("kept"))
@@ -92,6 +102,14 @@ func _load_dug(entries: Variant) -> void:
 				terrain.dug[_tile(entry)] = true
 
 
+# Entries are [tile number, time it is dry again], see fields in world.gd.
+func _load_fields(entries: Variant) -> void:
+	if entries is Array:
+		for entry in entries:
+			if entry is Array and entry.size() == 2 and entry[0] is float and entry[1] is float:
+				terrain.fields[_tile(entry[0])] = clampf(entry[1], 0, terrain.clock + terrain.WET_TIME)
+
+
 func is_screen_open() -> bool:
 	return inventory_screen.screen.visible or crafting_screen.visible or build_menu.visible
 
@@ -132,6 +150,7 @@ func _load_world() -> void:
 	if world.get("seed") is not float:
 		# Made before worlds were generated: give it a seed, and forget the position from the old test map.
 		world["seed"] = float(randi())
+		world["shape"] = float(terrain.Generator.NEWEST_SHAPE)
 		world.erase("position")
 		_write_world()  # right away: stopping the game from the editor skips _exit_tree, and the next start would pick another seed
 
@@ -139,6 +158,14 @@ func _load_world() -> void:
 # Runs on every way out: main menu, quit button and closing the window.
 func _exit_tree() -> void:
 	_save()
+
+
+# Entries are [tile number, seconds it has grown]. After the fields, it only grows on those.
+func _load_crops(entries: Variant) -> void:
+	if entries is Array:
+		for entry in entries:
+			if entry is Array and entry.size() == 2 and entry[0] is float and entry[1] is float and terrain.fields.has(_tile(entry[0])):
+				terrain.crops[_tile(entry[0])] = maxf(entry[1], 0.0)
 
 
 func save_and_tell() -> void:
@@ -161,8 +188,12 @@ func _save() -> bool:
 	world["buildings"] = terrain.buildings.keys().map(func(tile):
 		return [tile.x + tile.y * terrain.Generator.SIZE, terrain.buildings[tile]])
 	world["dug"] = terrain.dug.keys().map(func(tile): return tile.x + tile.y * terrain.Generator.SIZE)
+	world["fields"] = terrain.fields.keys().map(func(tile): return [tile.x + tile.y * terrain.Generator.SIZE, terrain.fields[tile]])
+	world["crops"] = terrain.crops.keys().map(func(tile): return [tile.x + tile.y * terrain.Generator.SIZE, terrain.crops[tile]])
 	world["drops"] = drops.to_data()
 	world["crates"] = crates.to_data()
+	world["crafts"] = crafting_screen.to_data()
+	world["plans"] = plans.to_data()
 	world["shorn"] = animals.to_data(animals.shorn)
 	world["hunted"] = animals.to_data(animals.hunted)
 	world["kept"] = animals.kept_to_data()

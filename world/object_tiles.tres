@@ -1,13 +1,13 @@
 [gd_resource type="TileSet" format=3 uid="uid://c1pv6eugjo70w"]
 
-[ext_resource type="Texture2D" uid="uid://ckjjnratqap7a" path="res://assets/sprites/world/resources/plants/birchtreespritesheet.png" id="0"]
-[ext_resource type="Texture2D" uid="uid://b58fpsus8mjeh" path="res://assets/sprites/world/resources/plants/oaktree spritesheet.png" id="1"]
-[ext_resource type="Texture2D" uid="uid://burh7byo06bto" path="res://assets/sprites/world/resources/plants/pinetreespritesheet.png" id="2"]
-[ext_resource type="Texture2D" uid="uid://c1qvs5gwhktpa" path="res://assets/sprites/world/resources/plants/redwoodtileset.png" id="3"]
-[ext_resource type="Texture2D" uid="uid://cpavsxmvj73rj" path="res://assets/sprites/world/resources/plants/sprucespritesheet.png" id="4"]
-[ext_resource type="Texture2D" uid="uid://dwelk1dhdmhq4" path="res://assets/sprites/world/resources/plants/willowtreespritesheet.png" id="5"]
-[ext_resource type="Texture2D" uid="uid://hs5tsbs5r6mg" path="res://assets/sprites/world/resources/plants/blueberrybush.png" id="6"]
-[ext_resource type="Texture2D" uid="uid://jj51jkpqiwk" path="res://assets/sprites/world/resources/plants/rasberrybush.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://c3xpg0xw4c03h" path="res://assets/sprites/world/resources/plants/trees/birchtreespritesheet.png" id="0"]
+[ext_resource type="Texture2D" uid="uid://bca4gs7wbjclb" path="res://assets/sprites/world/resources/plants/trees/oaktree spritesheet.png" id="1"]
+[ext_resource type="Texture2D" uid="uid://tvcv6t57ry5x" path="res://assets/sprites/world/resources/plants/trees/pinetreespritesheet.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://cuaax0o428hpn" path="res://assets/sprites/world/resources/plants/trees/redwoodtileset.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://72u4mrk3ok82" path="res://assets/sprites/world/resources/plants/trees/sprucespritesheet.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://d08cyhc3trgsx" path="res://assets/sprites/world/resources/plants/trees/willowtreespritesheet.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://fji0867tfvjy" path="res://assets/sprites/world/resources/plants/bush/blueberrybush.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://d15uakxq5n6og" path="res://assets/sprites/world/resources/plants/bush/rasberrybush.png" id="7"]
 [ext_resource type="Texture2D" uid="uid://b3r751xcp6a4x" path="res://assets/sprites/world/resources/plants/flax.png" id="8"]
 [ext_resource type="Texture2D" uid="uid://canktr1pqj780" path="res://assets/sprites/world/resources/plants/rye.png" id="9"]
 [ext_resource type="Texture2D" uid="uid://bokppkfnkpmd6" path="res://assets/sprites/world/resources/minerals/flint.png" id="10"]
@@ -22,8 +22,11 @@
 [ext_resource type="Texture2D" uid="uid://c35u78gmkjehs" path="res://assets/sprites/world/resources/minerals/ores/quartz.png" id="19"]
 [ext_resource type="Texture2D" uid="uid://bhck5e5myu06x" path="res://assets/sprites/world/resources/minerals/ores/sulfurore.png" id="20"]
 [ext_resource type="Texture2D" uid="uid://udpkcv5l55jh" path="res://assets/sprites/world/workbenches/craftstump.png" id="21"]
-[ext_resource type="Texture2D" uid="uid://c4yanfo3vmtrc" path="res://assets/sprites/world/buildings/hayhousetype1.png" id="22"]
-[ext_resource type="Texture2D" uid="uid://dsks7mjjr8ex1" path="res://assets/sprites/world/buildings/hayhousetype2.png" id="23"]
+[ext_resource type="Texture2D" uid="uid://c5xply70djf86" path="res://assets/sprites/world/buildings/houses/hayhousetype1.png" id="22"]
+[ext_resource type="Texture2D" uid="uid://ckf5naaht74gq" path="res://assets/sprites/world/buildings/houses/hayhousetype2.png" id="23"]
+[ext_resource type="Texture2D" path="res://assets/sprites/world/buildings/houses/yurt.png" id="yurt"]
+[ext_resource type="Texture2D" path="res://assets/sprites/world/buildings/houses/mudhut.png" id="mudhut"]
+[ext_resource type="Texture2D" path="res://assets/sprites/world/resources/plants/farming/flaxgrowth.png" id="flaxgrowth"]
 
 [sub_resource type="TileSetAtlasSource" id="s0"]
 resource_name = "birch"
@@ -561,6 +564,48 @@ texture = ExtResource("9")
 2:0/0/y_sort_origin = 5
 2:0/0/custom_data_0 = "rye"
 
+[sub_resource type="TileSetAtlasSource" id="s25"]
+resource_name = "yurt"
+texture = ExtResource("yurt")
+0:0/size_in_atlas = Vector2i(4, 5)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(1, 39)
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-24, -32, 24, -32, 24, -8, 14, 0, -14, 0, -24, -8)
+0:0/0/custom_data_0 = "building"
+
+[sub_resource type="TileSetAtlasSource" id="s26"]
+resource_name = "mud hut"
+texture = ExtResource("mudhut")
+0:0/size_in_atlas = Vector2i(4, 4)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 21)
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-24, -32, 24, -32, 24, -8, 14, 0, -14, 0, -24, -8)
+0:0/0/custom_data_0 = "building"
+
+[sub_resource type="TileSetAtlasSource" id="s27"]
+resource_name = "flax crop"
+texture = ExtResource("flaxgrowth")
+0:0/size_in_atlas = Vector2i(1, 2)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 8)
+0:0/0/y_sort_origin = -7
+0:0/0/custom_data_0 = "flax crop"
+1:0/size_in_atlas = Vector2i(1, 2)
+1:0/0 = 0
+1:0/0/texture_origin = Vector2i(0, 8)
+1:0/0/y_sort_origin = -7
+1:0/0/custom_data_0 = "flax crop"
+2:0/size_in_atlas = Vector2i(1, 2)
+2:0/0 = 0
+2:0/0/texture_origin = Vector2i(0, 8)
+2:0/0/y_sort_origin = 5
+2:0/0/custom_data_0 = "flax crop"
+3:0/size_in_atlas = Vector2i(1, 2)
+3:0/0 = 0
+3:0/0/texture_origin = Vector2i(0, 8)
+3:0/0/y_sort_origin = 5
+3:0/0/custom_data_0 = "flax crop"
+
 [resource]
 physics_layer_0/collision_layer = 1
 custom_data_layer_0/name = "type"
@@ -590,3 +635,6 @@ sources/21 = SubResource("s21")
 sources/22 = SubResource("s22")
 sources/23 = SubResource("s23")
 sources/24 = SubResource("s24")
+sources/25 = SubResource("s25")
+sources/26 = SubResource("s26")
+sources/27 = SubResource("s27")

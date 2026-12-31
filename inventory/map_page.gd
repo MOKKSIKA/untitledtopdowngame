@@ -4,10 +4,11 @@ extends Control
 const Generator := preload("res://world/world_generator.gd")
 const Ground := preload("res://world/ground.gd")
 const ITEM := "map"
-const CELL := 4  # tiles per pixel of the map
-const SIZE := Generator.SIZE / CELL
-const SIGHT := 16.0  # pixels of the map around her, about 3 times as far as the screen shows
-const ZOOMS := [2, 4, 8, 16, 32]  # size of a pixel of the map on the screen
+const SIZE := Generator.SIZE  # one pixel for each tile
+const SIGHT := 64  # tiles around her that get known, about 3 times as far as the screen shows
+const STEP := 4  # tiles she walks until it looks again
+const ROUGH := 128  # added to what older maps knew only about 4x4 or 8x8 tiles at once, until those are looked up
+const ZOOMS := [0.5, 1.0, 2.0, 4.0, 8.0]  # size of a tile on the screen
 const HOUSE_ZOOM := 2  # index in ZOOMS, houses are shown from here on
 # One icon after the other, each 16x16, and the bottom middle is the place it marks. A wider picture gives more to choose from.
 const ICONS := preload("res://assets/sprites/ui/map/waypoints.png")
@@ -26,11 +27,13 @@ const GHOST := Color(0, 0, 0, 0.35)  # the item that belongs into the slot
 
 var unlocked := false
 var explored := PackedByteArray()  # ground code + 1 for each pixel, 0 where she has not been
-var colors := {}  # ground code -> color
-var image := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
-var texture := ImageTexture.create_from_image(image)
-var changed := false
-var last := Vector2i(-1, -1)  # pixel she was on
+var rough := {}  # chunk -> true, where something is known only roughly
+var picture := Control.new()  # the ground, below everything else
+var texture: ImageTexture
+var changed := true
+var task := -1  # looks up tiles on another thread
+var found := []  # what it found: places in explored, and what belongs there
+var last := Vector2i(-1, -1)  # where she was when it last looked, in steps
 var pan := Vector2.ZERO
 var unfolded := 1.0
 var zoom := 1  # index in ZOOMS
@@ -57,6 +60,12 @@ func setup(world: Node2D, target: Node2D, box: Control) -> void:
 	slot.size = slot.custom_minimum_size
 	slot.position = ((size - slot.size) / 2).round()
 	slot.pivot_offset = slot.size / 2
+	picture.show_behind_parent = true
+	picture.mouse_filter = MOUSE_FILTER_IGNORE
+	picture.material = ShaderMaterial.new()
+	picture.material.shader = preload("res://inventory/map.gdshader")
+	picture.draw.connect(_draw_ground)
+	add_child(picture)
 	_add_buttons()
 	_update_buttons()
 	visibility_changed.connect(_on_visibility)
@@ -93,32 +102,64 @@ func _show_help() -> void:
 func _process(_delta: float) -> void:
 	if not player:
 		return
-	var here := Vector2i((player.position / (TILE * CELL)).floor())
-	if here != last:
-		last = here
-		_explore(here)
+	_take_found(false)
+	var here := Vector2i((player.position / TILE).floor())
+	if task >= 0:
+		pass
+	elif here / STEP != last:
+		last = here / STEP
+		_look(Rect2i(here - Vector2i(SIGHT, SIGHT), Vector2i.ONE * (SIGHT * 2 + 1)), here)
+	elif rough:
+		var chunk: Vector2i = rough.keys()[0]
+		rough.erase(chunk)
+		_look(Rect2i(chunk * Generator.CHUNK, Vector2i.ONE * Generator.CHUNK), chunk * Generator.CHUNK - Vector2i.ONE * SIGHT * 2)
 	if is_visible_in_tree():
 		queue_redraw()
+		picture.queue_redraw()
 
 
-func _explore(middle: Vector2i) -> void:
-	var reach := ceili(SIGHT)
-	for y in range(-reach, reach + 1):
-		for x in range(-reach, reach + 1):
-			var pixel := Vector2i(posmod(middle.x + x, SIZE), posmod(middle.y + y, SIZE))
-			if Vector2(x, y).length() <= SIGHT and explored[pixel.y * SIZE + pixel.x] == 0:
-				var tile: Vector3i = terrain.generator.get_tile(pixel.x * CELL + CELL / 2, pixel.y * CELL + CELL / 2)
-				# Patches of dark soil would look like places she has not been, so the map leaves them out.
-				var code: int = Generator.BIOMES[tile.z].ground if tile.z >= 0 and tile.x < Generator.SAND else tile.x
-				explored[pixel.y * SIZE + pixel.x] = code + 1
-				_paint(pixel, code)
+func _exit_tree() -> void:
+	_take_found(true)
 
 
-func _paint(pixel: Vector2i, code: int) -> void:
-	if not colors.has(code):
-		colors[code] = _color_of(code)
-	image.set_pixelv(pixel, colors[code])
-	changed = true
+func _look(area: Rect2i, middle: Vector2i) -> void:
+	task = WorkerThreadPool.add_task(_search.bind(area, middle))
+
+
+# On another thread, explored does not change meanwhile. Finds what is new around the middle, and what is known only roughly.
+func _search(area: Rect2i, middle: Vector2i) -> void:
+	var places := PackedInt32Array()
+	var codes := PackedByteArray()
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			var tile := Vector2i(posmod(x, SIZE), posmod(y, SIZE))
+			var known := explored[tile.y * SIZE + tile.x]
+			if known >= ROUGH or (known == 0 and (Vector2i(x, y) - middle).length_squared() <= SIGHT * SIGHT):
+				var made: Vector3i = terrain.generator.get_tile(tile.x, tile.y)
+				places.append(tile.y * SIZE + tile.x)
+				codes.append((made.x if made.y == Generator.NONE else made.y) + 1)
+	found = [places, codes]
+
+
+func _take_found(wait: bool) -> void:
+	if task < 0 or not (wait or WorkerThreadPool.is_task_completed(task)):
+		return
+	WorkerThreadPool.wait_for_task_completion(task)
+	task = -1
+	for i in found[0].size():
+		explored[found[0][i]] = found[1][i]
+	changed = changed or not found[0].is_empty()
+
+
+func _make_colors() -> void:
+	var colors := Image.create(256, 1, false, Image.FORMAT_RGBA8)
+	for code in range(Generator.SHALLOW, Generator.DEEP + 1) + range(Generator.SOIL, Generator.GRASS + 16):
+		var source: TileSetAtlasSource = terrain.GROUND_TILES.get_source(code / 16) if terrain.GROUND_TILES.has_source(code / 16) else null
+		if source and source.has_tile(Vector2i(code % 4, code % 16 / 4) * 4 + FULL_TILE):
+			var color := _color_of(code)
+			colors.set_pixel(code + 1, 0, color)
+			colors.set_pixel(code + 1 + ROUGH, 0, color)
+	picture.material.set_shader_parameter("colors", ImageTexture.create_from_image(colors))
 
 
 # The average of the drawn tile, so the map always fits the art. Water is see-through: it lies over wet sand and the shallower depths.
@@ -184,7 +225,7 @@ func _gui_input(event: InputEvent) -> void:
 
 # What is at the given point of the page stays there.
 func _zoom(steps: int, at: Vector2) -> void:
-	var before: int = ZOOMS[zoom]
+	var before: float = ZOOMS[zoom]
 	zoom = clampi(zoom + steps, 0, ZOOMS.size() - 1)
 	pan += (at - size / 2) * (1.0 / before - 1.0 / ZOOMS[zoom])
 	_update_buttons()
@@ -195,18 +236,18 @@ func _mark(at: Vector2) -> void:
 		if _icon_rect(waypoints[i]).has_point(at):
 			waypoints.remove_at(i)
 			return
-	var tile := Vector2i(((_middle() + (at - size / 2) / ZOOMS[zoom]) * CELL).floor())
+	var tile := Vector2i((_middle() + (at - size / 2) / ZOOMS[zoom]).floor())
 	waypoints.append(Vector3i(posmod(tile.x, Generator.SIZE), posmod(tile.y, Generator.SIZE), icon))
 
 
-# The place in the middle of the page, in pixels of the map.
+# The place in the middle of the page, in tiles.
 func _middle() -> Vector2:
-	return player.position / (TILE * CELL) + pan
+	return player.position / TILE + pan
 
 
 # Where a tile of the world is on the page, the nearest one as the world repeats.
 func _on_page(tile: Vector2) -> Vector2:
-	var away := (tile / CELL - _middle() + Vector2.ONE * SIZE / 2).posmod(SIZE) - Vector2.ONE * SIZE / 2
+	var away := (tile - _middle() + Vector2.ONE * SIZE / 2).posmod(SIZE) - Vector2.ONE * SIZE / 2
 	return (size / 2 + away * ZOOMS[zoom]).round()
 
 
@@ -218,15 +259,6 @@ func _icon_rect(waypoint: Vector3i) -> Rect2:
 func _draw() -> void:
 	if not unlocked or not player:
 		return
-	if changed:
-		texture.update(image)
-		changed = false
-	var scaling: int = ZOOMS[zoom]
-	var part := Rect2(0, 0, roundf(size.x / 2 * unfolded) * 2, size.y)  # unfolds from the middle
-	part.position.x = (size.x - part.size.x) / 2
-	var corner := (_middle() * scaling - size / 2).round()
-	# The world repeats, and so does the picture: texture_repeat is on.
-	draw_texture_rect_region(texture, part, Rect2((corner + part.position) / scaling, part.size / scaling))
 	if unfolded < 1.0:
 		return
 	if zoom >= HOUSE_ZOOM:
@@ -239,6 +271,25 @@ func _draw() -> void:
 		var here := _on_page(player.position / TILE)
 		draw_rect(Rect2(here - Vector2(10, 10), Vector2(20, 20)), MARKER_EDGE)
 		draw_rect(Rect2(here - Vector2(6, 6), Vector2(12, 12)), MARKER)
+
+
+func _draw_ground() -> void:
+	if not unlocked or not player:
+		return
+	if changed:
+		var image := Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_R8, explored)
+		if texture:
+			texture.update(image)
+		else:
+			texture = ImageTexture.create_from_image(image)
+			_make_colors()
+		changed = false
+	var scaling: float = ZOOMS[zoom]
+	var part := Rect2(0, 0, roundf(size.x / 2 * unfolded) * 2, size.y)  # unfolds from the middle
+	part.position.x = (size.x - part.size.x) / 2
+	var corner := (_middle() * scaling - size / 2).round()
+	# The world repeats, and so does the picture: texture_repeat is on.
+	picture.draw_texture_rect_region(texture, part, Rect2((corner + part.position) / scaling, part.size / scaling))
 
 
 # Small picture of a house. Larger than it would be on the map, to be recognised.
@@ -297,6 +348,7 @@ func _update_buttons() -> void:
 
 
 func to_data() -> Dictionary:
+	_take_found(true)
 	return {
 		"unlocked": unlocked,
 		"explored": Marshalls.raw_to_base64(explored.compress(FileAccess.COMPRESSION_DEFLATE)),
@@ -318,18 +370,24 @@ func load_data(data: Variant) -> void:
 		return
 	var raw := Marshalls.base64_to_raw(data.explored)
 	var pixels := raw.decompress(SIZE * SIZE, FileAccess.COMPRESSION_DEFLATE) if not raw.is_empty() else raw
-	if pixels.size() == SIZE * SIZE / 4:
-		pixels = _doubled(pixels)
+	if pixels.size() in [SIZE * SIZE / 16, SIZE * SIZE / 64]:
+		pixels = _enlarged(pixels)
 	if pixels.size() != SIZE * SIZE:
 		return
+	explored = pixels
+	changed = true
+	for y in range(0, SIZE, STEP):
+		for x in range(0, SIZE, STEP):
+			if explored[y * SIZE + x] >= ROUGH:
+				rough[Vector2i(x, y) / Generator.CHUNK] = true
+
+
+# Older maps had one pixel for 4x4 tiles, and before the zoom for 8x8.
+func _enlarged(pixels: PackedByteArray) -> PackedByteArray:
 	for i in pixels.size():
-		if pixels[i] > 0 and pixels[i] <= Generator.GRASS + 16:
-			explored[i] = pixels[i]
-			_paint(Vector2i(i % SIZE, i / SIZE), pixels[i] - 1)
-
-
-# Maps saved before the zoom had half as many pixels each way.
-func _doubled(pixels: PackedByteArray) -> PackedByteArray:
-	var old := Image.create_from_data(SIZE / 2, SIZE / 2, false, Image.FORMAT_L8, pixels)
+		if pixels[i] > 0:
+			pixels[i] |= ROUGH
+	var width := int(sqrt(pixels.size()))
+	var old := Image.create_from_data(width, width, false, Image.FORMAT_R8, pixels)
 	old.resize(SIZE, SIZE, Image.INTERPOLATE_NEAREST)
 	return old.get_data()

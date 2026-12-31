@@ -1,5 +1,5 @@
 extends StaticBody2D
-## Something that was put down in the world or in a house: a crate, a workbench (see bench.gd) or a rock that was moved. Its position is the middle of its foot.
+## Something that was put down in the world or in a house: a crate, a workbench (see bench.gd), a fence (see fence.gd) or a rock that was moved. Its position is the middle of its foot.
 
 const Inventory := preload("res://inventory/inventory.gd")
 const SIZE := 16
@@ -23,6 +23,18 @@ const KINDS := {  # by item. The pictures stand on the foot. rect is what the mo
 	"mold": {
 		picture = preload("res://assets/sprites/world/workbenches/mold-Sheet.png"), frames = Vector2i(5, 4), frame = 19,  # the last one is empty
 		rect = Rect2(-6, -16, 12, 16), solid = Rect2(-5, -14, 11, 13), shadow = Vector2i(7, 3),
+	},
+	"loom": {
+		picture = preload("res://assets/sprites/world/workbenches/loom.png"), frames = Vector2i(2, 1),
+		rect = Rect2(-16, -32, 32, 32), solid = Rect2(-14, -10, 28, 9), shadow = Vector2i(16, 4),
+	},
+	"fence": {
+		picture = preload("res://assets/sprites/world/buildings/fenceandgate.png"), frames = Vector2i(6, 4), frame = 20,
+		rect = Rect2(-8, -16, 16, 16), solid = Rect2(-8, -8, 16, 5), shadow = Vector2i(4, 2),
+	},
+	"gate": {
+		picture = preload("res://assets/sprites/world/buildings/fenceandgate.png"), frames = Vector2i(6, 4), frame = 4,
+		rect = Rect2(-8, -16, 16, 16), solid = Rect2(-8, -8, 16, 5), shadow = Vector2i(7, 2),
 	},
 	"stone anvil": {
 		picture = preload("res://assets/sprites/items/minerals/stoneanvil.png"), frames = Vector2i.ONE,
@@ -52,7 +64,10 @@ var inventory := Inventory.new()
 var damage := 0
 var pulled := false  # by an animal, see ropes.gd
 var shadow: Node2D
+var shadow_at := Vector2(0, -1)  # from its foot
+var has_shadow := true
 var picture := Sprite2D.new()
+var shape := CollisionShape2D.new()
 
 
 func _init(kind: String) -> void:
@@ -64,7 +79,6 @@ func _init(kind: String) -> void:
 func _ready() -> void:
 	show_picture(picture, item)
 	add_child(picture)
-	var shape := CollisionShape2D.new()
 	shape.shape = RectangleShape2D.new()
 	shape.shape.size = KINDS[item].solid.size
 	shape.position = KINDS[item].solid.get_center()
@@ -77,6 +91,15 @@ static func show_picture(sprite: Sprite2D, kind: String) -> void:
 	sprite.vframes = KINDS[kind].frames.y
 	sprite.frame = KINDS[kind].get("frame", 0)
 	sprite.position = Vector2(0, -sprite.texture.get_height() / sprite.vframes / 2.0)
+
+
+func is_fence() -> bool:
+	return item in ["fence", "gate"]
+
+
+## Only a gate can be.
+func is_open() -> bool:
+	return false
 
 
 func is_rock() -> bool:

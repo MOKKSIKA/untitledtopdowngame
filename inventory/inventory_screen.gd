@@ -19,6 +19,12 @@ const TABS := [12, 31, 51, 71]  # where they are in the picture, the first one i
 const TAB_SIZE := Vector2(18, 24)
 const TAB_OPEN := 21  # y in the picture
 const TAB_CLOSED := 46
+const BARS := preload("res://assets/sprites/ui/bars.png")  # one below the other, full on the left and empty on the right
+const BAR := Vector2i(16, 16)  # each one there: a cap, a middle to stretch and a cap, with an empty row between them
+const BAR_CAP := 6
+const BAR_MIDDLE := 7  # row
+const BAR_EDGE := 3  # frame around the color
+const BAR_LENGTH := 70  # pixels of the picture
 const LOCK_DELAY := 0.07  # seconds from one lock to the next, when several open
 # Pixels in Bag, the crate goes over the grid.
 const GRID_PLACE := Vector2(388, 184)
@@ -27,9 +33,12 @@ const HELP_GAP := 12.0
 
 @export var slot_style: StyleBoxTexture
 @export var selected_shine: ShaderMaterial
+@export var bar_back: StyleBox  # of progress bars
+@export var bar_fill: StyleBox
 
 var inventory: Inventory
 var crate: Inventory  # the one that is open, or null
+var bench: Node2D  # the workbench it belongs to, or null
 var message_tween: Tween
 var selected := 0  # slot of the hotbar
 var selected_style: StyleBoxTexture
@@ -42,14 +51,18 @@ var tabs := ButtonGroup.new()
 @onready var upgrade_button: Button = %Upgrade
 @onready var hint: Label = $Hint
 @onready var hotbar: HBoxContainer = $Hotbar
-@onready var hunger_bar: ProgressBar = $Hunger
+@onready var hunger_bar: TextureProgressBar = $Hunger  # health, mana and energy are only pictures so far, always full
 @onready var map_page: Control = %Map
+@onready var bench_page: PanelContainer = %Bench
 
 
 func setup(value: Inventory) -> void:
 	inventory = value
 	inventory.changed.connect(_refresh)
 	selected_style = _enlarged(SELECTED)
+	var bars := [hunger_bar, $Health, $Mana, $Energy]
+	for i in bars.size():
+		_draw_bar(bars[i], i)
 	for i in HOTBAR:
 		_add_slot(hotbar, i)
 	for i in range(HOTBAR, Inventory.SLOTS[-1]):
@@ -59,10 +72,12 @@ func setup(value: Inventory) -> void:
 		grid.get_child(-1).add_child(lock)
 	var back := _enlarged(BACK)
 	%Crate.add_theme_stylebox_override("panel", back)
+	bench_page.add_theme_stylebox_override("panel", back)
 	%Page.add_theme_stylebox_override("panel", back)
 	for x in TABS:
 		_add_tab(x)
 	%Tabs.get_child(0).button_pressed = true
+	%Backpack.set_drag_forwarding(Callable(), _can_wear, _wear)
 	_refresh()
 
 
@@ -77,6 +92,22 @@ func _enlarged(part: Rect2i) -> StyleBoxTexture:
 	style.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 	style.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 	return style
+
+
+func _draw_bar(bar: TextureProgressBar, row: int) -> void:
+	var color := Rect2i(BAR_EDGE, BAR_EDGE, BAR.x - 2 * BAR_EDGE, BAR_LENGTH - 2 * BAR_EDGE)
+	bar.texture_under = ImageTexture.create_from_image(_long_bar(Vector2i(BAR.x, row * BAR.y)))
+	bar.texture_progress = ImageTexture.create_from_image(_long_bar(Vector2i(0, row * BAR.y)).get_region(color))
+	bar.texture_progress_offset = color.position
+
+
+func _long_bar(corner: Vector2i) -> Image:
+	var picture := BARS.get_image()
+	var long := Image.create(BAR.x, BAR_LENGTH, false, picture.get_format())
+	for y in BAR_LENGTH:
+		var from := y if y < BAR_CAP else BAR_MIDDLE if y < BAR_LENGTH - BAR_CAP else y - BAR_LENGTH + BAR.y
+		long.blit_rect(picture, Rect2i(corner + Vector2i(0, from), Vector2i(BAR.x, 1)), Vector2i(0, y))
+	return long
 
 
 func _add_tab(x: int) -> void:
@@ -101,8 +132,11 @@ func _piece(corner: Vector2) -> AtlasTexture:
 	return piece
 
 
-func open_crate(value: Inventory) -> void:
+func open_crate(value: Inventory, of: Node2D = null) -> void:
 	crate = value
+	bench = of
+	if bench:
+		bench_page.open(bench)
 	crate.changed.connect(_refresh)
 	screen.show()
 	_refresh()
@@ -112,6 +146,7 @@ func close() -> void:
 	if crate:
 		crate.changed.disconnect(_refresh)
 		crate = null
+		bench = null
 	screen.hide()
 	%Tabs.get_child(0).button_pressed = true
 	_refresh()
@@ -179,7 +214,7 @@ func _refresh() -> void:
 		_fill(grid.get_child(i - HOTBAR), inventory, i)
 		var lock: Lock = _lock(i)
 		lock.visible = i >= inventory.slots.size() or lock.is_opening()
-	if crate:
+	if crate and not bench:
 		while crate_grid.get_child_count() < crate.slots.size():
 			_add_slot(crate_grid, crate_grid.get_child_count())
 		for i in crate.slots.size():
@@ -188,7 +223,8 @@ func _refresh() -> void:
 	var page := not crate and tabs.get_pressed_button() != %Tabs.get_child(0)
 	%Page.visible = page
 	map_page.visible = tabs.get_pressed_button() == %Tabs.get_child(1)
-	%Crate.visible = crate != null
+	%Crate.visible = crate != null and not bench
+	bench_page.visible = bench != null
 	%Tabs.visible = not crate
 	%Character.visible = not crate and not page
 	%Grid.visible = not page
@@ -199,8 +235,13 @@ func _refresh() -> void:
 
 	var cost := inventory.upgrade_cost()
 	%Upgrades.visible = not crate and not page and not cost.is_empty()
+	%Backpack.texture = Inventory.ITEMS["sack"] if inventory.level else null
+	upgrade_button.visible = inventory.level > 0  # before that it takes a sack
 	upgrade_button.disabled = not inventory.can_upgrade()
-	%Cost.text = "%d more slots for:  %s" % [Inventory.SLOTS[inventory.level + 1] - inventory.slots.size(), inventory.describe(cost)] if cost else ""
+	if inventory.level == 0:
+		%Cost.text = "Put a sack in the backpack slot for more room"
+	else:
+		%Cost.text = "%d more slots for:  %s" % [Inventory.SLOTS[inventory.level + 1] - inventory.slots.size(), inventory.describe(cost)] if cost else ""
 
 
 func _lock(index: int) -> Lock:
@@ -233,6 +274,11 @@ func _drag_from(_at: Vector2, boxes: Container, index: int) -> Variant:
 	var from := _shown_in(boxes)
 	if index >= from.slots.size() or from.slots[index] == null:
 		return null
+	return drag(from, index)
+
+
+## Shows the stack at the mouse, and returns it as what is being dragged.
+func drag(from: Inventory, index: int) -> Array:
 	var preview := TextureRect.new()
 	preview.texture = Inventory.ITEMS[from.slots[index][0]]
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -246,7 +292,33 @@ func _can_drop(_at: Vector2, data: Variant, boxes: Container, index: int) -> boo
 
 
 func _drop_on(_at: Vector2, data: Variant, boxes: Container, index: int) -> void:
+	if bench and data[0] == crate:
+		bench.take(data[1], data[0].slots[data[1]][1])  # changing places would put anything into it
+		return
 	data[0].move(data[1], index, _shown_in(boxes))
+
+
+func _can_wear(_at: Vector2, data: Variant) -> bool:
+	return inventory.level == 0 and data is Array and data.size() == 2 and data[0] == inventory and inventory.slots[data[1]] != null and inventory.slots[data[1]][0] == "sack"
+
+
+# It stays there, what is in the new slots would have nowhere to go.
+func _wear(_at: Vector2, _data: Variant) -> void:
+	_on_upgrade()
+
+
+## A progress bar from 0 to 1.
+func new_bar(least: Vector2) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.add_theme_stylebox_override("background", bar_back)
+	bar.add_theme_stylebox_override("fill", bar_fill)
+	bar.max_value = 1.0
+	bar.step = 0.0
+	bar.show_percentage = false
+	bar.custom_minimum_size = least
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return bar
 
 
 func _new_slot() -> Control:
@@ -286,7 +358,9 @@ func _on_slot_input(event: InputEvent, boxes: Container, index: int) -> void:
 	elif event.button_index == MOUSE_BUTTON_RIGHT:
 		var from := _shown_in(boxes)
 		var slot = from.slots[index]
-		if slot and crate:
+		if slot and bench:
+			bench.put(index, slot[1] if event.shift_pressed else 1)
+		elif slot and crate:
 			from.give(index, slot[1] if event.shift_pressed else 1, inventory if from == crate else crate)
 		elif slot:
 			var item: String = slot[0]

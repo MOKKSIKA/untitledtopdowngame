@@ -2,14 +2,19 @@
 extends TileMapLayer
 ## Paint ground on this layer with any tile of a type; the matching edges are drawn automatically.
 ## Types overlap in tile set order: wet sand, water, soil, sand, rock, grass, and within a file left to right, top to bottom,
-## except that dry sand always lies over its wet kind.
+## except that dry sand always lies over its wet kind, and dug soil below all other soil.
 
 const WATER_SURFACE := preload("res://world/water_surface.tres")
 const WATER_SOURCE := 0
 const WET_SAND := 33
 const BOTTOM := -2  # stands for wet sand while sorting, below all other types
 # Red and white sand have to lie over their wet kinds, which come after them in the file: these change places.
-const SWAPPED := {34: 35, 35: 34, 36: 37, 37: 36}
+# Dug soil is the last file but lies right above the water, on numbers that no water has.
+const SWAPPED := {
+	34: 35, 35: 34, 36: 37, 37: 36,
+	80: 8, 81: 9, 82: 10, 83: 11, 84: 12, 85: 13, 86: 14,
+	8: 80, 9: 81, 10: 82, 11: 83, 12: 84, 13: 85, 14: 86,
+}
 const SURFACE := 4  # layer of the animated water surface: above the depths, below all other land
 
 # Where each edge shape sits in a type's 4x4 block. The index says which corners are filled:
@@ -70,7 +75,7 @@ static func edge_tiles(corners: Array) -> Array[Vector4i]:
 	for type in corners:
 		if type != -1 and type not in types:
 			types.append(type)
-		if type >= 0 and type / 16 == WATER_SOURCE:
+		if type >= 0 and SWAPPED.get(type, type) / 16 == WATER_SOURCE:
 			# Water is see-through, so everything below it always has to be there: the sand and the shallower depths.
 			for below in [BOTTOM] + range(type):
 				if below not in types:

@@ -53,13 +53,18 @@ func _new_shadow() -> Node2D:
 
 func _draw_objects(shadow: Node2D, objects: TileMapLayer) -> void:
 	for cell in objects.get_used_cells():
+		if objects.get_cell_source_id(cell) == objects.CROP and objects.get_cell_atlas_coords(cell).x < 2:
+			continue  # still flat on the ground
 		var foot: Vector2i = objects.foot(cell)
 		if objects.type_of(cell) == "building":
 			# Along the foot of the walls, which are the solid part.
 			var walls: PackedVector2Array = objects.get_cell_tile_data(cell).get_collision_polygon_points(0, 0)
 			var left := foot.x + int(walls[0].x)
 			var right := foot.x + int(walls[1].x)
-			var bottom := int(objects.map_to_local(cell).y + walls[2].y)
+			var bottom := int(objects.map_to_local(cell).y + walls[walls.size() / 2].y)
+			if walls.size() > 4:  # round
+				_draw_oval(shadow, Vector2i(foot.x, bottom - 8), Vector2i((right - left) / 2 + 3, 11))
+				continue
 			shadow.draw_rect(Rect2(left - 3, bottom - 6, right - left + 6, 8), Color.WHITE)
 			shadow.draw_rect(Rect2(left - 2, bottom + 2, right - left + 4, 1), Color.WHITE)
 		else:

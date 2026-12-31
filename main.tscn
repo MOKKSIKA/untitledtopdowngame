@@ -1,4 +1,4 @@
-[gd_scene load_steps=29 format=3]
+[gd_scene load_steps=30 format=3]
 
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1"]
 [ext_resource type="Script" path="res://main.gd" id="main_script"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://world/breaker.gd" id="breaker"]
 [ext_resource type="Script" path="res://world/builder.gd" id="builder"]
 [ext_resource type="Script" path="res://world/drops.gd" id="drops"]
+[ext_resource type="Script" path="res://world/plans.gd" id="plans"]
 [ext_resource type="AudioStream" path="res://assets/audio/sound effects/woodhit.mp3" id="woodhit"]
 [ext_resource type="AudioStream" path="res://assets/audio/sound effects/stone hit.mp3" id="stonehit"]
 [ext_resource type="AudioStream" path="res://assets/audio/sound effects/boulder hit.mp3" id="boulderhit"]
@@ -132,7 +133,15 @@ max_polyphony = 2
 z_index = 10
 script = ExtResource("builder")
 
+[node name="Ground" type="Node2D" parent="Builder"]
+z_index = -1
+z_as_relative = false
+
 [node name="Picture" type="Sprite2D" parent="Builder"]
+
+[node name="Plans" type="Node2D" parent="."]
+y_sort_enabled = true
+script = ExtResource("plans")
 
 [node name="InventoryScreen" parent="." instance=ExtResource("inventory")]
 

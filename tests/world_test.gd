@@ -15,10 +15,16 @@ func _initialize() -> void:
 	var worlds := int(args[1]) if args.size() == 2 else 6
 	var used := {}
 	var bad := []
-	for world_seed in range(first, first + worlds):
-		var generator := Generator.new(world_seed)
+	# Each seed in every shape; the first one is without rivers.
+	for number in worlds * 3:
+		var world_seed := first + number / 3
+		var shape := 3 - number % 3
+		var most := 6 if shape > 1 else 13
+		var least := 3 if shape > 1 else 5
+		var generator := Generator.new(world_seed, shape)
 		var land := PackedByteArray()
 		var count := 0
+		var malachite_stone := 0  # looked at tiles of exposed limestone and sandstone
 		for y in N:
 			for x in N:
 				var tile := generator.get_tile(x * STEP, y * STEP)
@@ -26,15 +32,16 @@ func _initialize() -> void:
 				used[tile.y] = true
 				land.append(int(tile.x > Generator.DEEP))
 				count += land[-1]
+				malachite_stone += int(tile.y == Generator.STONE + Generator.Stone.LIMESTONE or tile.y == Generator.STONE + Generator.Stone.SANDSTONE)
 		var ocean := 100.0 - 100.0 * count / land.size()
 		var sizes := _land_sizes(land)
 		var continents := sizes.filter(func(size): return size >= N * N / 100).size()
 		var islands := sizes.size() - continents
 		var spawn := generator.find_spawn()
 		var spawn_ok := generator.get_tile(spawn.x, spawn.y).x >= Generator.GRASS
-		if ocean < 57 or ocean > 63 or continents < 5 or continents > 13 or islands < 5 or not spawn_ok:
-			bad.append("seed %d: ocean %.1f%%, %d continents, %d islands, spawn %s" % [world_seed, ocean, continents, islands, spawn])
-	_check("60%% ocean, 5-13 continents, islands and a start on grass in %d worlds %s" % [worlds, bad], bad.is_empty())
+		if ocean < 57 or ocean > 63 or continents < least or continents > most or (shape == 1 and islands < 5) or not spawn_ok or malachite_stone < 100:
+			bad.append("shape %d seed %d: ocean %.1f%%, %d continents, %d islands, spawn %s, malachite stone %d" % [shape, world_seed, ocean, continents, islands, spawn, malachite_stone])
+	_check("60%% ocean, 3-6 big continents (5-13 in older worlds), a start on grass and stone with malachite in %d worlds %s" % [worlds * 3, bad], bad.is_empty())
 	if args.size() == 2:
 		quit(failed)
 		return
@@ -52,6 +59,8 @@ func _initialize() -> void:
 	_check("other seed, other chunk", a.build_chunk(on_land) != Generator.new(8).build_chunk(on_land))
 	_check("chunks match the world tile by tile, also over its edge", _matches(a, Vector2i(0, 0)) and _matches(a, Vector2i(63, 63)) and _matches(a, on_land))
 	_check("no jump at the edge of the world", _edge_is_smooth(a))
+	_test_rivers(a)
+	_check("older worlds have none", Generator.new(7, 1)._rivers.is_empty())
 	await _test_streaming()
 	print("failed: ", failed)
 	quit(failed)
@@ -76,6 +85,40 @@ func _land_sizes(land: PackedByteArray) -> Array:
 					queue.append(i)
 		sizes.append(queue.size())
 	return sizes
+
+
+func _test_rivers(generator: Generator) -> void:
+	var size := Generator.SIZE
+	var left := generator._rivers.duplicate()
+	var dry := 0
+	var lengths := []
+	var chunk := Vector2i(-1, -1)
+	var start := 0
+	while start < left.size():
+		if not left[start]:
+			start += 1
+			continue
+		left[start] = 0
+		var queue := PackedInt32Array([start])
+		var next := 0
+		var arrives := false
+		while next < queue.size():
+			var x := queue[next] % size
+			var y := queue[next] / size
+			next += 1
+			if generator._land_at(x, y) < 0.0:
+				arrives = true
+			elif chunk.x < 0 and next > 1500:
+				chunk = Vector2i(x, y) / Generator.CHUNK
+			for i in [y * size + (x + 1) % size, y * size + (x + size - 1) % size, (y + 1) % size * size + x, (y + size - 1) % size * size + x]:
+				if left[i]:
+					left[i] = 0
+					queue.append(i)
+		dry += int(not arrives)
+		lengths.append(queue.size())
+	print("     ", lengths.size(), " rivers, tiles ", lengths.min(), " to ", lengths.max())
+	_check("many rivers, and every one reaches the sea", lengths.size() > 15 and dry == 0)
+	_check("a chunk with a river matches the world", _matches(generator, chunk))
 
 
 # Compares the drawn tiles of a chunk with edges worked out from the world directly.

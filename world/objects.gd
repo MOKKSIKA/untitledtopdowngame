@@ -12,6 +12,8 @@ const WIDEST := 5
 const SHAKE := preload("res://world/shake.gdshader")
 const SHRUBS := [6, 7, 8, 9]  # sources in object_tiles.tres: blueberry, raspberry, flax, rye
 const BERRIES := [6, 7]  # their second row is the same bush without berries
+const FLAX := 8
+const CROP := 27  # growing flax on farmland, its stages from left to right
 const LAST_PLANT := 9  # sources up to here are plants, the rest are stone
 const STUMPS := {  # source of a tree -> its stump: source, atlas x, atlas y
 	0: Vector3i(0, 0, 6),
@@ -25,7 +27,9 @@ const CRAFTING_STUMP := Vector3i(22, 0, 0)
 const BUILDINGS := [  # source, atlas x, atlas y
 	Vector3i(23, 0, 0), Vector3i(23, 5, 0), Vector3i(23, 10, 0), Vector3i(23, 15, 0),
 	Vector3i(24, 0, 0), Vector3i(24, 5, 0), Vector3i(24, 10, 0), Vector3i(24, 15, 0),
+	Vector3i(25, 0, 0), Vector3i(26, 0, 0),
 ]
+const HUTS := 8  # the buildings from here on are round and smaller
 const FALL_TIME := 1.6  # seconds
 const FALLING_SOUND := preload("res://assets/audio/sound effects/treefalling.mp3")
 const IMPACT_SOUND := preload("res://assets/audio/sound effects/ground impact.mp3")
@@ -231,7 +235,7 @@ func shake(cell: Vector2i, side: float) -> void:
 	var shake_material := ShaderMaterial.new()
 	shake_material.shader = SHAKE
 	shake_material.set_shader_parameter("middle", drawn.position.y + drawn.size.y / 2.0)
-	var soft := get_cell_source_id(cell) <= LAST_PLANT and type_of(cell) != "stump"
+	var soft := get_cell_source_id(cell) == CROP or get_cell_source_id(cell) <= LAST_PLANT and type_of(cell) != "stump"
 	var bend := SHAKE_BEND if soft else ROCK_BEND
 	shaking[cell] = {material = shake_material, time = 0.0, bend = side * bend}
 	notify_runtime_tile_data_update()

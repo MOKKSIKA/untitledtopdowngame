@@ -10,26 +10,27 @@ const KINDS := {
 	# picture: place in the sheet. speed: pixels per second. herd: least and most.
 	# shy: runs when she is this close, in pixels. curious: walks up to her from this far. hunts: whom it runs after.
 	# hp and meat: how much it takes and how many steaks it leaves. Those without cannot be hunted.
+	# hide: how many it leaves too.
 	# swims: the deepest water it goes into, as ground code. hop: pixels it bounces while there are no walking pictures.
 	"fawn": {picture = Rect2(6, 14, 20, 18), hp = 4, meat = 1, speed = 16.0, herd = [1, 2], shy = 75.0},
-	"deer": {picture = Rect2(33, 0, 30, 32), hp = 6, meat = 2, speed = 18.0, herd = [1, 3], shy = 85.0},
+	"deer": {picture = Rect2(33, 0, 30, 32), hp = 6, meat = 2, hide = 1, speed = 18.0, herd = [1, 3], shy = 85.0},
 	"frog": {picture = Rect2(71, 17, 18, 15), speed = 14.0, herd = [1, 3], shy = 35.0, swims = 0, hop = 5},
 	"flamingo": {picture = Rect2(104, 3, 27, 40), hp = 4, meat = 1, speed = 10.0, herd = [2, 5], shy = 45.0, swims = 0},
 	"raccoon": {picture = Rect2(149, 10, 24, 20), speed = 18.0, herd = [1, 1], shy = 50.0, hunts = ["squirrel", "chicken"]},
 	"fox": {picture = Rect2(179, 9, 28, 22), speed = 20.0, herd = [1, 1], shy = 65.0, hunts = ["chicken", "duck", "squirrel"]},
-	"wolf": {picture = Rect2(224, 9, 32, 23), hp = 8, meat = 1, speed = 20.0, herd = [2, 3], curious = 90.0, hunts = ["sheep", "deer", "fawn", "pig"]},
+	"wolf": {picture = Rect2(224, 9, 32, 23), hp = 8, meat = 1, hide = 1, speed = 20.0, herd = [2, 3], curious = 90.0, hunts = ["sheep", "deer", "fawn", "pig"]},
 	"squirrel": {picture = Rect2(4, 43, 24, 18), speed = 24.0, herd = [1, 2], shy = 60.0, hop = 3},
 	"sheep": {picture = Rect2(38, 42, 25, 19), hp = 6, meat = 2, speed = 10.0, herd = [2, 4]},
 	"duck": {picture = Rect2(0, 0, 32, 25), hp = 2, meat = 1, speed = 12.0, herd = [2, 4], shy = 30.0, swims = 2},
-	"cow": {picture = Rect2(132, 37, 26, 25), hp = 10, meat = 3, speed = 10.0, herd = [2, 3]},
-	"ox": {picture = Rect2(164, 34, 28, 28), hp = 12, meat = 3, speed = 11.0, herd = [1, 2], curious = 55.0},
+	"cow": {picture = Rect2(132, 37, 26, 25), hp = 10, meat = 3, hide = 2, speed = 10.0, herd = [2, 3]},
+	"ox": {picture = Rect2(164, 34, 28, 28), hp = 12, meat = 3, hide = 2, speed = 11.0, herd = [1, 2], curious = 55.0},
 	"chicken": {picture = Rect2(199, 45, 17, 19), hp = 2, meat = 1, speed = 12.0, herd = [2, 4], shy = 25.0},
-	"pig": {picture = Rect2(225, 41, 30, 23), hp = 8, meat = 2, speed = 11.0, herd = [1, 3]},
+	"pig": {picture = Rect2(225, 41, 30, 23), hp = 8, meat = 2, hide = 1, speed = 11.0, herd = [1, 3]},
 	"peacock": {picture = Rect2(2, 76, 42, 36), hp = 4, meat = 1, speed = 9.0, herd = [1, 2], shy = 40.0},
-	"brown bear": {picture = Rect2(48, 66, 47, 30), hp = 18, meat = 4, speed = 14.0, herd = [1, 1], curious = 80.0, hunts = ["deer", "boar"]},
-	"polar bear": {picture = Rect2(96, 66, 47, 30), hp = 18, meat = 4, speed = 14.0, herd = [1, 1], curious = 80.0, hunts = ["deer"]},
-	"boar": {picture = Rect2(145, 73, 31, 23), hp = 10, meat = 2, speed = 15.0, herd = [1, 3], curious = 60.0},
-	"crocodile": {picture = Rect2(178, 65, 76, 28), hp = 16, meat = 3, speed = 9.0, herd = [1, 1], curious = 70.0, swims = 1, hunts = ["flamingo", "duck"]},
+	"brown bear": {picture = Rect2(48, 66, 47, 30), hp = 18, meat = 4, hide = 3, speed = 14.0, herd = [1, 1], curious = 80.0, hunts = ["deer", "boar"]},
+	"polar bear": {picture = Rect2(96, 66, 47, 30), hp = 18, meat = 4, hide = 3, speed = 14.0, herd = [1, 1], curious = 80.0, hunts = ["deer"]},
+	"boar": {picture = Rect2(145, 73, 31, 23), hp = 10, meat = 2, hide = 1, speed = 15.0, herd = [1, 3], curious = 60.0},
+	"crocodile": {picture = Rect2(178, 65, 76, 28), hp = 16, meat = 3, hide = 2, speed = 9.0, herd = [1, 1], curious = 70.0, swims = 1, hunts = ["flamingo", "duck"]},
 }
 const ACTIVE := 500.0  # pixels, those further away stand still
 const ROAM := 90.0  # pixels around home
@@ -54,7 +55,9 @@ const HURT := Color(1, 0.55, 0.5)
 const HURT_TIME := 0.25
 const FADE_TIME := 0.5
 
-const LED_SPEED := 58.0
+const RUN_AHEAD := 64.0  # pixels, how far it looks for a way when it runs away
+const NO_WAY_TIME := 1.0  # seconds until it looks again when there was no way
+const LED_SPEED := 72.0  # faster than she is, to catch up after a way around
 const HEAVY := 0.75  # times as fast with a rock
 const ROPE_SLACK := 8.0  # pixels, a stuck rock holds it back
 
@@ -67,6 +70,9 @@ var home := Vector2.ZERO
 var state := REST
 var left := 0.0  # seconds in this state
 var direction := Vector2.ZERO
+var goal := Vector2.ZERO  # where it wants to be
+var way := Vector2.ZERO  # where it walks straight to, on the way there
+var shore := Vector2.ZERO  # the last place where it could be by itself, not led into the water
 var other: Node2D  # whom it runs from, hunts or visits
 var pause := 0.0  # seconds until it hunts or visits again
 var think := 0.0
@@ -75,6 +81,7 @@ var on_water := false
 var damage := 0
 var leashed := false  # see ropes.gd
 var rock: Node2D  # that it pulls
+var track: Array[Vector2] = []  # where it walked, from the rock to here
 var data: Dictionary
 var shadow: Node2D
 var picture := Sprite2D.new()
@@ -86,6 +93,9 @@ var picture := Sprite2D.new()
 func _ready() -> void:
 	data = KINDS[kind]
 	home = place
+	shore = place
+	goal = place
+	way = place
 	position = place
 	left = randf_range(0.0, REST_TIME[1])
 	think = randf() * THINK_TIME  # not all in the same frame
@@ -111,6 +121,9 @@ func _physics_process(delta: float) -> void:
 	if think <= 0.0 or (state == HUNTING and not is_instance_valid(other)):  # the prey is gone when its chunk is
 		think = THINK_TIME
 		_decide()
+		if state != REST:
+			_find_way()
+	direction = place.direction_to(way)
 	var speed := 0.0
 	match state:
 		WALK:
@@ -122,12 +135,17 @@ func _physics_process(delta: float) -> void:
 		VISIT:
 			speed = data.speed * 1.5 if place.distance_to(main.player.position) > POLITE + data.picture.size.x / 2 else 0.0
 		LED:
-			direction = place.direction_to(main.player.position)
 			var away: float = place.distance_to(main.player.position) - data.picture.size.x / 2
-			speed = clampf(away * 1.4, data.speed, LED_SPEED) if away > POLITE else 0.0
+			speed = 0.0 if away <= POLITE else LED_SPEED if way != goal else clampf(away * 1.4, data.speed, LED_SPEED)
 	if rock:
 		speed *= HEAVY
-	var moves := speed > 0.0 and _step(speed * delta)
+	var rest := place.distance_to(way)
+	var moves := speed > 0.0 and rest > 0.5 and _step(minf(speed * delta, rest))
+	if speed > 0.0 and rest <= 1.0:
+		if state == WALK and way == goal:
+			_rest()
+		elif way != goal:
+			think = minf(think, 0.05)  # around the corner, where to now?
 	stride = stride + delta if moves else 0.0
 	_show(moves)
 
@@ -144,19 +162,25 @@ func neck() -> Vector2:
 
 ## Makes this place its home.
 func settle() -> void:
-	home = place
+	home = shore
 	_rest()
 
 
-func move_by(way: Vector2) -> void:
-	place += way
-	home += way
+func move_by(offset: Vector2) -> void:
+	place += offset
+	home += offset
+	goal += offset
+	way += offset
+	shore += offset
+	track.clear()
 	position = place.round()
 
 
 func run_from(what: Node2D) -> void:
 	if leashed:
 		return
+	if state != RUN:
+		think = 0.0  # it knows where to in the next step
 	state = RUN
 	other = what
 	left = FLIGHT_TIME
@@ -193,6 +217,7 @@ func _run_speed() -> float:
 func _decide() -> void:
 	if leashed:
 		state = REST if main.room.is_inside() else LED
+		goal = main.player.position
 		return
 	var to_her: Vector2 = main.player.position - place
 	var she_is_out: bool = not main.room.is_inside()
@@ -207,23 +232,29 @@ func _decide() -> void:
 				home = place  # it stays where it ran to
 				_rest()
 			else:
-				direction = away.normalized() if away else Vector2.RIGHT
+				goal = place + (away.normalized() if away else Vector2.RIGHT) * RUN_AHEAD
 		HUNTING:
 			if left <= 0.0:
 				home = place
 				pause = randf_range(HUNT_PAUSE[0], HUNT_PAUSE[1])
 				_rest()
 			else:
-				direction = place.direction_to(other.place)
+				goal = other.place
 				other.run_from(self)
 		VISIT:
-			direction = to_her.normalized()
+			goal = main.player.position
 			picture.flip_h = to_her.x < 0
 			if left <= 0.0 or not she_is_out or to_her.length() > data.curious * 1.6:
 				home = place
 				pause = randf_range(HUNT_PAUSE[0], HUNT_PAUSE[1])
 				_rest()
 		_:
+			if _is_lost() and shore != place:
+				state = WALK
+				goal = shore
+				home = shore
+				left = 1.0
+				return
 			if pause <= 0.0 and _look_for_something(to_her, she_is_out):
 				return
 			if left <= 0.0 and state == WALK:
@@ -231,8 +262,11 @@ func _decide() -> void:
 			elif left <= 0.0:
 				state = WALK
 				left = randf_range(WALK_TIME[0], WALK_TIME[1])
-				var back := home - place
-				direction = back.normalized() if back.length() > ROAM else Vector2.from_angle(randf() * TAU)
+				for i in 4:
+					goal = home if place.distance_to(home) > ROAM else place + Vector2.from_angle(randf() * TAU) * data.speed * left
+					if _can_go(_tile(goal)):
+						return
+				_rest()
 
 
 func _look_for_something(to_her: Vector2, she_is_out: bool) -> bool:
@@ -241,10 +275,12 @@ func _look_for_something(to_her: Vector2, she_is_out: bool) -> bool:
 			if prey.kind in data.hunts and prey.place.distance_to(place) < HUNT_REACH:
 				state = HUNTING
 				other = prey
+				goal = prey.place
 				left = HUNT_TIME
 				return true
 	if she_is_out and to_her.length() < data.get("curious", 0.0):
 		state = VISIT
+		goal = main.player.position
 		left = BORED_TIME
 		return true
 	return false
@@ -260,21 +296,76 @@ func _where(what: Node2D) -> Vector2:
 	return what.position
 
 
+# Straight to its goal, or to the last tile of the way around that it can walk straight to.
+func _find_way() -> void:
+	if _is_clear(goal):
+		way = goal
+		return
+	if not animals.may_search():
+		think = 0.03
+		return
+	var tiles: Array[Vector2i] = animals.find_way(_tile(place), _tile(goal), _can_go)
+	if tiles.is_empty() or animals._distance(tiles[-1], _tile(goal)) > 14:
+		think = NO_WAY_TIME
+	way = place
+	for i in tiles.size():
+		var middle: Vector2 = (Vector2(tiles[i]) + Vector2(0.5, 0.5)) * main.terrain.TILE
+		if i > 0 and not _is_clear(middle):
+			return
+		way = middle
+
+
+func _is_clear(to: Vector2) -> bool:
+	var last := _tile(place)
+	var steps := ceili(place.distance_to(to) / 4.0)
+	for i in steps:
+		var tile := _tile(place.lerp(to, (i + 1.0) / steps))
+		if tile == last:
+			continue
+		if not _can_go(tile):
+			return false
+		# Not through the corner between two things.
+		if tile.x != last.x and tile.y != last.y and not (_can_go(Vector2i(tile.x, last.y)) and _can_go(Vector2i(last.x, tile.y))):
+			return false
+		last = tile
+	return true
+
+
+# With a rock behind it, there has to be room for that too.
+func _can_go(tile: Vector2i) -> bool:
+	var sides := [0, -1, 1] if rock else [0]
+	return sides.all(func(x): return animals.can_go(tile + Vector2i(x, 0), _depth()))
+
+
+# The deepest water it goes into. She can lead it anywhere, and from there it has to come back.
+func _depth() -> int:
+	if rock:
+		return -1
+	return main.terrain.Generator.DEEP if leashed or _is_lost() else data.get("swims", -1)
+
+
+# In water where it would not go by itself.
+func _is_lost() -> bool:
+	return not animals.can_go(_tile(place), data.get("swims", -1))
+
+
 # Around what is in the way, if possible.
 func _step(distance: float) -> bool:
 	for turn in TURNS:
 		var next := place + direction.rotated(turn) * distance
-		if rock and next.distance_to(rock.position) > main.ropes.LENGTH + ROPE_SLACK and next.distance_to(rock.position) > place.distance_to(rock.position):
+		if rock and next.distance_to(rock.position - main.ropes.MIDDLE) > main.ropes.LENGTH + ROPE_SLACK and next.distance_to(rock.position) > place.distance_to(rock.position):
 			continue
 		if _tile(next) != _tile(place):
-			if not animals.can_go(_tile(next), data.get("swims", -1)):
+			if not animals.can_go(_tile(next), _depth()):
 				# When something was built on top of it, it may walk out.
-				if animals.can_go(_tile(place), data.get("swims", -1)):
+				if animals.can_go(_tile(place), _depth()):
 					continue
 			on_water = _is_water(next)
 		if state != VISIT and absf(next.x - place.x) > 0.01:
 			picture.flip_h = next.x < place.x
 		place = next
+		if not _is_lost():
+			shore = place
 		position = place.round()
 		return true
 	if state == WALK:

@@ -3,7 +3,7 @@ extends CanvasLayer
 
 const FULL := 100.0
 const LASTS := 1200.0  # seconds of play from full to empty
-const FOOD := {"blueberry": 10.0, "raspberry": 10.0, "rye": 15.0, "steak": 10.0, "cooked steak": 40.0}
+const FOOD := {"blueberry": 10.0, "raspberry": 10.0, "rye": 15.0, "steak": 10.0, "milk bucket": 25.0, "cooked steak": 40.0}
 const WARNINGS := {25.0: "Getting hungry. Right-click with food to eat", 10.0: "About to faint from hunger"}
 const AFTER_FAINTING := 50.0
 const FADE_TIME := 1.5  # seconds, to black and back again
@@ -46,6 +46,10 @@ func eat() -> void:
 		main.inventory_screen.say("Not hungry")
 		return
 	value += FOOD[item]
+	if item == "milk bucket":
+		main.inventory.change(main.inventory_screen.selected, "copper bucket")
+		main.inventory_screen.say("Drank the milk")
+		return
 	main.inventory.remove_from(main.inventory_screen.selected, 1)
 	main.inventory_screen.say("Ate 1 " + item)
 

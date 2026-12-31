@@ -61,7 +61,8 @@ func _initialize() -> void:
 	_check("it runs off", sheep.state == sheep.RUN)
 	sheep.place = _middle(here + Vector2i(1, 0))
 	sheep.position = sheep.place
-	await _frames(2)
+	for i in 2:
+		await physics_frame
 	_check("not twice, and it looks shorn", not main.animals.has_wool(sheep) and sheep.picture.region_rect == sheep.SHORN)
 	main.terrain.clock += main.animals.WOOL_TIME
 	_check("the wool grows back", main.animals.has_wool(sheep))
@@ -108,6 +109,7 @@ func _initialize() -> void:
 		main.breaker.target = {type = "pig", animal = pigs}
 		main.breaker.hit()
 	_check("then it leaves steaks", main.drops.list.any(func(drop): return drop.item == "steak") and main.animals.hunted.has(pigs.id))
+	_check("and its hide", main.drops.list.filter(func(drop): return drop.item == "hide").size() == 1)
 	_check("and cannot be hit again", main.animals.at(pigs.rect().get_center()) == null)
 	await _seconds(0.8)
 	_check("and is gone", main.animals.get_child_count() == 0)
@@ -115,6 +117,25 @@ func _initialize() -> void:
 	_check("small ones without meat are left alone", main.animals.at(squirrel.rect().get_center()) == null)
 	main.animals.hunted.clear()
 	_empty()
+
+	# Buckets.
+	main.animals.shorn.clear()
+	var milked = _new("cow", Vector2i(1, 0))
+	milked.set_physics_process(false)
+	main.inventory.slots[0] = ["copper bucket", 1]
+	main.inventory_screen._select(0)
+	main.breaker.aim = main.get_canvas_transform() * milked.rect().get_center()
+	await _frames(2)
+	main.breaker.interact()
+	_check("a cow fills the bucket with milk", main.inventory.slots[0] == ["milk bucket", 1])
+	main.inventory.slots[0] = ["copper bucket", 1]
+	main.breaker.interact()
+	_check("but not twice", main.inventory.slots[0] == ["copper bucket", 1])
+	main.breaker.aim = main.get_canvas_transform() * _middle(here + Vector2i(0, 1))
+	_empty()
+	await _frames(2)
+	main.breaker.interact()
+	_check("there is no water on land", main.inventory.slots[0] == ["copper bucket", 1])
 
 	# Not through things or into water.
 	var pig = _new("pig", Vector2i(3, 3))
@@ -132,6 +153,14 @@ func _initialize() -> void:
 		water.x += 1
 	main.player.position = _middle(water)
 	main.terrain.load_now()
+	_empty()
+	await _frames(3)
+	main.breaker.aim = main.get_canvas_transform() * _middle(water)
+	await _frames(2)
+	main.breaker.interact()
+	_check("water fills the bucket", main.inventory.slots[0] == ["water bucket", 1])
+	main.breaker.interact()
+	_check("and is poured out again", main.inventory.slots[0] == ["copper bucket", 1])
 	_check("only a duck goes on deep water", main.animals.can_go(water, Animal.KINDS.duck.swims) and not main.animals.can_go(water, Animal.KINDS.crocodile.swims) and not main.animals.can_go(water, -1))
 	var duck = main.animals._add("duck", water, Vector2i(999, 999), Vector3i.ZERO)
 	_check("where it swims", duck.on_water and duck.picture.texture == duck.DUCK_SWIM)

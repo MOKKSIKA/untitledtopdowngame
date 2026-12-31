@@ -34,7 +34,7 @@ func _wait() -> void:
 
 
 func _click(button_name: String) -> void:
-	var button: Button = current_scene.get_node("Center/Items/" + button_name)
+	var button: Button = current_scene.get_node("Art/" + button_name)
 	for pressed in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT

@@ -1,6 +1,6 @@
 extends "res://world/crate.gd"
-## A workbench. It is used with a right click and what she holds, and keeps working while she is away.
-## Its inventory is what lies in it: wood, charcoal and steak, the metals to melt, or the finished ingot.
+## A workbench. A right click opens its screen (bench_page.gd, or crafting_screen.gd to craft), and it keeps working while she is away.
+## Its inventory is what lies in it: wood, charcoal and steak, the metals to melt, or the finished ingots.
 
 const LIGHTER := "flint and pyrite"
 const FUEL := "charcoal"
@@ -11,7 +11,8 @@ const RAW := "steak"
 const COOKED := "cooked steak"
 const COOK_TIME := 10.0  # seconds for each steak
 const STEAKS := 5  # most on the fire
-const MELT_TIME := 20.0
+const BATCH := 5  # most of each metal in the crucible
+const MELT_TIME := 20.0  # for all of it together
 const FLAME_FRAME := 0.15  # seconds per picture
 const FLAMES := 7  # pictures, after the logs and the ash
 const POUR_FRAME := 0.25
@@ -22,6 +23,12 @@ const COOLED := 18
 const EMPTY := 19
 const COOL_FRAME := 1.5
 const FILL_TIME := FULL * POUR_FRAME
+const SPIN_FRAME := 0.15
+const PARTS := {  # what the slots of its screen are for
+	"campfire": [["wood"], [FUEL], [RAW], [COOKED]],
+	"crucible": [["malachite", "copper ingot"], ["cassiterite", "tin ingot"]],
+	"mold": [["copper ingot", "tin ingot", "bronze ingot"]],
+}
 const OPEN_CRUCIBLE := preload("res://assets/sprites/world/workbenches/crucible.png")
 
 var since := -1.0  # clock time when the wood started to burn, or the metal to melt or to flow in. Below 0 while nothing happens
@@ -68,53 +75,135 @@ func _physics_process(_delta: float) -> void:
 				picture.frame = int(time / POUR_FRAME)
 			else:
 				picture.frame = mini(FULL + int((time - FILL_TIME) / COOL_FRAME), COOLED)
+		"loom":
+			picture.frame = int(now / SPIN_FRAME) % 2 if main.crafting_screen.jobs.has(self) else 0
 
 
 func hint() -> String:
-	return _action()[0]
+	if is_rock():
+		return "Tie a rope to it, and an animal can pull it"
+	if not PARTS.has(item):
+		return "Right-click to craft"
+	return status() if since >= 0 else "Right-click to use it"
 
 
 func use() -> void:
-	var action := _action()
-	if action.size() == 2:
-		action[1].call()
+	if is_rock():
+		main.inventory_screen.say(hint())
+	elif PARTS.has(item):
+		get_parent().open(self)
 	else:
-		main.inventory_screen.say(action[0])
+		main.crafting_screen.open(rect().get_center(), item, self)
 
 
-# What a right click does now, as [message, what to call], or only a message when it does nothing.
-func _action() -> Array:
-	var held: String = main.inventory_screen.selected_item()
+## What it does, or what it waits for.
+func status() -> String:
 	match item:
 		"campfire":
-			return _campfire_action(held)
+			if cooking >= 0:
+				return "Cooking, %d seconds left" % ceili(cooking + COOK_TIME - main.terrain.clock)
+			if since >= 0:
+				return "Burning, %d wood left" % inventory.count("wood")
+			return "Light it with flint and pyrite" if inventory.count("wood") else "Put wood in to make charcoal"
 		"crucible":
-			return _crucible_action(held)
-		"mold":
-			return _mold_action()
-	if is_rock():
-		return ["Tie a rope to it, and an animal can pull it"]
-	return ["Right-click to craft", func(): main.crafting_screen.open(rect().get_center(), item)]
+			if since >= 0:
+				var melts: float = since + MELT_TIME - main.terrain.clock
+				return "Melting, %d seconds left" % ceili(melts) if melts > 0 else "Put an empty mold right under it"
+			if _metals().is_empty():
+				return "Put malachite or cassiterite in"
+			if _product().is_empty():
+				return "Put %s in too, to make bronze" % ("tin" if "copper" in _metals() else "copper")
+			return "One charcoal makes %d %s" % [_amount(), _product()]
+	if since < 0:
+		return "Put it right under a crucible"
+	var cools: float = _cooled_at() - main.terrain.clock
+	return "Cooling, %d seconds left" % ceili(cools) if cools > 0 else "Ready to take out"
 
 
-func _campfire_action(held: String) -> Array:
-	var wood: int = inventory.count("wood")
-	var coals: int = inventory.count(FUEL)
-	if held == "wood" and wood + coals < WOOD:
-		return ["Right-click to put wood in", _put.bind(WOOD - wood - coals)]
-	if held == LIGHTER and wood and since < 0:
-		return ["Right-click to light it", _start]
-	var steaks: int = inventory.count(RAW)
-	var done: int = inventory.count(COOKED)
-	if held == RAW and steaks + done < STEAKS:
-		return ["Right-click to put the steak on", _put.bind(STEAKS - steaks - done)]
-	if done or coals or (steaks and since < 0):
-		return ["Right-click to take the " + (COOKED if done else FUEL if coals else RAW), _take]
-	if cooking >= 0:
-		return ["Cooking, %d seconds left" % ceili(cooking + COOK_TIME - main.terrain.clock)]
-	if since >= 0:
-		return ["Burning, %d wood left" % wood]
-	return ["Light it with flint and pyrite" if wood else "Put wood in to make charcoal"]
+## Name of each bar of its screen -> how full it is, from 0 to 1.
+func progress() -> Dictionary:
+	var now: float = main.terrain.clock
+	match item:
+		"campfire":
+			return {
+				"Burning": (now - since) / BURN_TIME if since >= 0 else 0.0,
+				"Cooking": (now - cooking) / COOK_TIME if cooking >= 0 else 0.0,
+			}
+		"crucible":
+			return {"Melting": clampf((now - since) / MELT_TIME, 0, 1) if since >= 0 else 0.0}
+	return {"Cooling": clampf((now - since) / (_cooled_at() - since), 0, 1) if since >= 0 else 0.0}
+
+
+## Where in its inventory the item for a slot of its screen is, or -1.
+func slot_of(part: int) -> int:
+	return inventory.slots.find_custom(func(slot): return slot != null and slot[0] in PARTS[item][part])
+
+
+## How many more of an item can be put in.
+func room_for(what: String) -> int:
+	if item == "campfire" and what == "wood":
+		return WOOD - inventory.count("wood") - inventory.count(FUEL)
+	if item == "campfire" and what == RAW:
+		return STEAKS - inventory.count(RAW) - inventory.count(COOKED)
+	if item == "crucible" and since < 0 and METALS.has(what) and (inventory.count(what) or METALS[what] not in _metals()):
+		return BATCH - inventory.count(what)
+	return 0
+
+
+## What burns, cooks, melts or is still hot stays in.
+func can_take(what: String) -> bool:
+	match item:
+		"campfire":
+			return since < 0 or what not in ["wood", RAW]
+		"crucible":
+			return since < 0
+	return main.terrain.clock >= _cooled_at()
+
+
+## From one of her slots.
+func put(slot: int, amount: int) -> void:
+	var what: String = main.inventory.slots[slot][0]
+	var room := room_for(what)
+	if room <= 0:
+		main.inventory_screen.say("No room for %s here" % what)
+		return
+	main.inventory.give(slot, mini(amount, room), inventory)
+
+
+## From one of its own slots.
+func take(slot: int, amount: int) -> void:
+	var what: String = inventory.slots[slot][0]
+	if not can_take(what):
+		main.inventory_screen.say(status())
+		return
+	if not main.inventory.has_room(what):
+		main.inventory_screen.say("No room for " + what)
+		return
+	inventory.give(slot, amount, main.inventory)
+	if item == "mold" and slot_of(0) < 0:
+		since = -1.0
+
+
+## The item that starting it takes and whether it is used up, or empty when there is nothing to start.
+func start_needs() -> Array:
+	if since < 0 and item == "campfire" and inventory.count("wood"):
+		return [LIGHTER, false]
+	if since < 0 and item == "crucible" and _product():
+		return [FUEL, true]
+	return []
+
+
+func start() -> void:
+	var needs := start_needs()
+	if needs.is_empty() or main.inventory.count(needs[0]) == 0:
+		return
+	if needs[1]:
+		main.inventory.pay({needs[0]: 1})
+	since = main.terrain.clock
+
+
+func _cooled_at() -> float:
+	return since + FILL_TIME + (COOLED - FULL) * COOL_FRAME
 
 
 # One steak after the other, as long as there is fire.
@@ -133,61 +222,17 @@ func _cook(now: float) -> void:
 	meal.texture = Inventory.ITEMS[COOKED if inventory.count(COOKED) else RAW]
 
 
-func _crucible_action(held: String) -> Array:
-	if since >= 0:
-		var left: float = since + MELT_TIME - main.terrain.clock
-		return ["Melting, %d seconds left" % ceili(left) if left > 0 else "Put an empty mold right under it"]
-	var metals := _metals()
-	if METALS.has(held) and METALS[held] not in metals:
-		return ["Right-click to put the %s in" % held, _put.bind(1)]
-	if metals.is_empty():
-		return ["Put malachite or cassiterite in"]
-	if _product().is_empty():
-		return ["Put %s in too, to make bronze" % ("tin" if "copper" in metals else "copper")]
-	if held == FUEL:
-		return ["Right-click to melt it", _melt]
-	return ["Put charcoal in to make a " + _product()]
-
-
-func _mold_action() -> Array:
-	if since < 0:
-		return ["Put it right under a crucible"]
-	var left: float = since + FILL_TIME + (COOLED - FULL) * COOL_FRAME - main.terrain.clock
-	return ["Cooling, %d seconds left" % ceili(left)] if left > 0 else ["Right-click to take the ingot", _take]
-
-
-func _put(most: int) -> void:
-	main.inventory.give(main.inventory_screen.selected, most, inventory)
-	main.inventory_screen.say(hint())
-
-
-func _start() -> void:
-	since = main.terrain.clock
-	main.inventory_screen.say(hint())
-
-
-func _melt() -> void:
-	main.inventory.remove_from(main.inventory_screen.selected, 1)
-	_start()
-
-
-# The wood of a fire stays in it, and so does what is still cooking.
-func _take() -> void:
-	var notes := []
-	for i in inventory.slots.size():
-		if inventory.slots[i] and inventory.slots[i][0] != "wood" and (inventory.slots[i][0] != RAW or since < 0):
-			var what: String = inventory.slots[i][0]
-			var before: int = main.inventory.count(what)
-			inventory.give(i, inventory.slots[i][1], main.inventory)
-			var taken: int = main.inventory.count(what) - before
-			notes.append("+%d %s" % [taken, what] if taken else "No room for " + what)
-	main.inventory_screen.say(",  ".join(notes))
-	if item == "mold" and inventory.slots.count(null) == inventory.slots.size():
-		since = -1.0
+func _parts() -> Array:
+	return METALS.keys().filter(func(part): return inventory.count(part))
 
 
 func _metals() -> Array:
-	return METALS.keys().filter(func(part): return inventory.count(part)).map(func(part): return METALS[part])
+	return _parts().map(func(part): return METALS[part])
+
+
+# How many ingots it makes. Bronze takes as much copper as tin, the rest stays in.
+func _amount() -> int:
+	return _parts().map(func(part): return inventory.count(part)).min()
 
 
 # An ingot on its own would only become itself again.
@@ -206,10 +251,12 @@ func _pour() -> void:
 	var mold: StaticBody2D = get_parent().mold_under(self)
 	if not mold:
 		return
-	inventory.slots.fill(null)
+	var amount := _amount()
+	for part in _parts():
+		inventory.remove_from(_slot(part), amount)
 	since = -1.0
 	poured = main.terrain.clock
-	mold.inventory.add(product)
+	mold.inventory.add(product, amount)
 	mold.since = poured + POUR_DELAY
 
 

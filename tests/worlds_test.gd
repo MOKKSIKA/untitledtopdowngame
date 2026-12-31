@@ -24,6 +24,7 @@ func _initialize() -> void:
 	for i in 3:
 		seeds[JSON.parse_string(FileAccess.get_file_as_string(_list().get_item_metadata(i))).seed] = true
 	_check("every world gets its own seed", seeds.size() == 3)
+	_check("new worlds have the newest shape", JSON.parse_string(FileAccess.get_file_as_string(_list().get_item_metadata(0))).get("shape") == 3.0)
 
 	await _open()
 	_check("worlds are still there after reopening", _names().size() == 3)

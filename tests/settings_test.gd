@@ -14,7 +14,7 @@ func _initialize() -> void:
 	DirAccess.remove_absolute(FILE)
 	await _open("main_menu")
 	_check("defaults without a file", _state() == [100, false])
-	current_scene.get_node("Center/Items/Settings").pressed.emit()
+	current_scene.get_node("Art/Settings").pressed.emit()
 	await _wait()
 	_check("menu button opens settings", current_scene.scene_file_path == "res://menu/settings.tscn")
 

@@ -12,6 +12,10 @@ const CHUNK_PIXELS := Generator.CHUNK * TILE
 const CHUNKS := Generator.SIZE / Generator.CHUNK  # around the world
 const RADIUS := 1  # chunks shown on each side of the target's own
 const CACHE_LIMIT := 256  # chunks
+const WET_TIME := 600.0  # seconds of play until watered farmland is dry again
+const STAGE_TIME := 120.0  # seconds on wet farmland for each stage of a crop
+const STAGES := 4  # until it is ripe
+const FARMLAND := 6  # source in the tile set: dry, then wet
 const REGROW_TIME := 600.0  # seconds of play until a broken plant or tree is back
 
 const DOOR := Rect2(-10, -20, 20, 21)  # from the middle of the tile a house stands on
@@ -42,16 +46,20 @@ var cache := {}  # chunk position inside the world -> tile map data, least recen
 var picked := {}  # tile inside the world whose object was broken -> clock time when it grows back, INF for never
 var stumps := {}  # tile inside the world -> STUMP or CRAFTING for broken trees, EMPTY for berry bushes
 var dug := {}  # tile inside the world -> true
+var fields := {}  # tile inside the world that was hoed -> clock time when it is dry again, 0 while it is dry
+var crops := {}  # tile inside the world -> seconds the flax on it has grown
+var grown_at := 0.0  # clock time up to which that is counted
 var codes := {}  # tile inside the world -> its ground and stone, looked up around dug tiles
 var buildings := {}  # tile inside the world -> index in Objects.BUILDINGS
+var moving := Vector2i(-1, -1)  # tile in buildings of the house she is moving, it is not in its own way
 var occupied := {}  # tile inside the world -> true, where a crate stands
 var damaged := {}  # tile inside the world -> damage so far, forgotten when leaving the world
 var clock := 0.0  # seconds played in this world
 var building := {}  # chunk position inside the world -> {task, data}
 
 
-func start(world_seed: int) -> void:
-	generator = Generator.new(world_seed)
+func start(world_seed: int, shape := Generator.NEWEST_SHAPE) -> void:
+	generator = Generator.new(world_seed, shape)
 	add_child(shadows)
 	shadows.follow(target)
 	rustle.volume_db = RUSTLE_VOLUME
@@ -69,10 +77,14 @@ func _process(delta: float) -> void:
 		return
 	_update(false)
 	clock += delta
+	var is_new_second := int(clock) != int(clock - delta)  # often enough for what grows
+	if is_new_second:
+		_grow()
+		_dry()
 	if hidden_away:
 		return
-	if int(clock) != int(clock - delta):
-		_regrow()  # once a second is enough
+	if is_new_second:
+		_regrow()
 	for chunk in shown:
 		var objects: Objects = shown[chunk].get_node_or_null("Objects")
 		if objects:
@@ -102,8 +114,8 @@ func find_door(building_item: Dictionary, point: Vector2) -> Dictionary:
 	return item if target_rect(item).has_point(point) else {}
 
 
-## The tile under a point if it can be dug up: grass, soil or dry sand with nothing on it.
-func find_ground(point: Vector2, reach: float) -> Dictionary:
+## The tile under a point if it can be dug up: grass, soil or dry sand with nothing on it. Or hoed: only grass and soil.
+func find_ground(point: Vector2, reach: float, hoed := false) -> Dictionary:
 	var place := Vector2i((point / TILE).floor())
 	var chunk := Vector2i((Vector2(place) / Generator.CHUNK).floor())
 	var item := {type = "ground", chunk = chunk, cell = place - chunk * Generator.CHUNK}
@@ -115,6 +127,10 @@ func find_ground(point: Vector2, reach: float) -> Dictionary:
 		return {}
 	if shown[chunk].get_node("Objects").get_cell_source_id(item.cell) >= 0 or _is_built_on(tile):
 		return {}
+	if hoed:
+		if fields.has(tile) or (code.x >= Generator.SAND and code.x < Generator.GRASS):
+			return {}
+		item.hoed = true
 	return item
 
 
@@ -160,7 +176,16 @@ func remove(item: Dictionary) -> void:
 	var objects: Objects = shown[item.chunk].get_node("Objects")
 	var source := objects.get_cell_source_id(item.cell)
 	damaged.erase(tile)
+	if crops.erase(tile):
+		objects.break_cell(item.cell)
+		return
+	if item.has("hoed"):
+		fields[tile] = 0.0
+		_draw_field(tile)
+		return
 	if item.type == "ground":
+		if fields.erase(tile):
+			_draw_field(tile)
 		dug[tile] = true
 		for chunk in shown:
 			_draw_dug(chunk, [tile])
@@ -193,18 +218,24 @@ func make_crafting(item: Dictionary) -> void:
 	objects.shake(item.cell, _away(item))
 
 
-# What the ground is, and the exposed stone on it. Digging uncovers wet sand under sand, and soil under the rest.
-func _code_at(tile: Vector2i) -> Vector2i:
+## Before anything was dug. The tile is inside the world.
+func natural_code(tile: Vector2i) -> Vector2i:
 	if not codes.has(tile):
 		var made := generator.get_tile(tile.x, tile.y)
 		codes[tile] = Vector2i(made.x, made.y)
-	var code: Vector2i = codes[tile]
+	return codes[tile]
+
+
+# What the ground is, and the exposed stone on it. Digging uncovers wet sand under sand, a darker kind of the same soil, and clay soil under grass.
+func _code_at(tile: Vector2i) -> Vector2i:
+	var code := natural_code(tile)
 	if not dug.has(tile):
 		return code
 	if code.x >= Generator.SAND and code.x < Generator.STONE:
 		return Vector2i(code.x if _is_wet(code.x) else code.x + 1, Generator.NONE)  # each dry sand has its own wet one
-	var clay := Generator.SOIL + Generator.Soil.CLAY
-	return Vector2i(Generator.SOIL + Generator.Soil.DARK if code.x == clay else clay, Generator.NONE)
+	if code.x >= Generator.SOIL and code.x < Generator.SAND:
+		return Vector2i(code.x - Generator.SOIL + Generator.DUG_SOIL, Generator.NONE)
+	return Vector2i(Generator.SOIL + Generator.Soil.CLAY, Generator.NONE)
 
 
 func _is_wet(code: int) -> bool:
@@ -235,20 +266,67 @@ func _draw_dug(chunk: Vector2i, tiles: Array) -> void:
 			layers[tile.x + 4].set_cell(cell % Generator.CHUNK, tile.y, Vector2i(tile.z, tile.w))
 
 
+func _draw_field(tile: Vector2i) -> void:
+	for chunk in shown:
+		if _wrap(chunk) == tile / Generator.CHUNK:
+			var layer: TileMapLayer = shown[chunk].get_node("Fields")
+			if fields.has(tile):
+				layer.set_cell(tile % Generator.CHUNK, FARMLAND, Vector2i(int(fields[tile] > 0), 0))
+			else:
+				layer.erase_cell(tile % Generator.CHUNK)
+
+
+## On farmland with nothing on it, see is_free.
+func plant(tile: Vector2i) -> void:
+	crops[inside(tile)] = 0.0
+	_draw_crop(inside(tile))
+
+
+func _draw_crop(tile: Vector2i) -> void:
+	var stage := _stage(tile)
+	for chunk in shown:
+		if _wrap(chunk) == tile / Generator.CHUNK:
+			shown[chunk].get_node("Objects").put(tile % Generator.CHUNK, Vector3i(Objects.CROP, stage, 0) if stage < STAGES else Vector3i(Objects.FLAX, (tile.x + tile.y * 2) % 3, 0))
+
+
+func _stage(tile: Vector2i) -> int:
+	return mini(int(crops[tile] / STAGE_TIME), STAGES)
+
+
+# Only while the ground is wet.
+func _grow() -> void:
+	for tile in crops:
+		var last := _stage(tile)
+		crops[tile] += maxf(minf(clock, fields[tile]) - grown_at, 0.0)
+		if _stage(tile) != last:
+			_draw_crop(tile)
+	grown_at = clock
+
+
+## Waters the farmland on a tile and right around it.
+func water(tile: Vector2i) -> void:
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var spot := inside(tile + Vector2i(x, y))
+			if fields.has(spot):
+				fields[spot] = clock + WET_TIME
+				_draw_field(spot)
+
+
 ## What walking sounds like there, see STEPS in player.gd.
 func step_sound_at(point: Vector2) -> String:
 	var tile := Vector2i((point / TILE).floor())
-	var code := _code_at(Vector2i(posmod(tile.x, Generator.SIZE), posmod(tile.y, Generator.SIZE)))
-	if code.y != Generator.NONE:
+	var code := _code_at(inside(tile))
+	if code.y != Generator.NONE or fields.has(inside(tile)):
 		return "soil"  # stone has no sound of its own yet
 	if code.x >= Generator.SAND and code.x < Generator.STONE:
 		return "sand"
-	return "soil" if code.x >= Generator.SOIL and code.x < Generator.SAND else "grass"
+	return "grass" if code.x < Generator.SOIL or code.x >= Generator.GRASS and code.x < Generator.DUG_SOIL else "soil"
 
 
-## Tiles under a building that stands on a tile: its walls are 3 deep, and 5 or 9 wide.
+## Tiles under a building that stands on a tile: its walls are 3 deep, and 3, 5 or 9 wide.
 func footprint(kind: int, tile: Vector2i) -> Rect2i:
-	var half := 4 if Objects.BUILDINGS[kind].y == 15 else 2
+	var half := 1 if kind >= Objects.HUTS else 4 if Objects.BUILDINGS[kind].y == 15 else 2
 	return Rect2i(tile.x - half, tile.y - 2, half * 2 + 1, 3)
 
 
@@ -264,15 +342,20 @@ func can_build(kind: int, tile: Vector2i) -> bool:
 	return true
 
 
+## The world repeats: the tile that is saved for this one.
+func inside(tile: Vector2i) -> Vector2i:
+	return Vector2i(posmod(tile.x, Generator.SIZE), posmod(tile.y, Generator.SIZE))
+
+
 ## Whether something can be put on a tile, which may be past the edge of the world.
-func is_free(tile: Vector2i) -> bool:
+func is_free(tile: Vector2i, count_crates := true) -> bool:
 	var chunk := Vector2i((Vector2(tile) / Generator.CHUNK).floor())
 	if not shown.has(chunk):
 		return false
-	var inside := _wrap(chunk) * Generator.CHUNK + tile - chunk * Generator.CHUNK
-	if shown[chunk].get_node("Objects").get_cell_source_id(inside % Generator.CHUNK) >= 0 or _is_built_on(inside):
+	var saved := inside(tile)
+	if (saved != moving and shown[chunk].get_node("Objects").get_cell_source_id(saved % Generator.CHUNK) >= 0) or _is_built_on(saved, count_crates):
 		return false
-	return generator.get_tile(inside.x, inside.y).x >= Generator.SOIL  # not on water
+	return natural_code(saved).x >= Generator.SOIL  # not on water
 
 
 func build(kind: int, tile: Vector2i) -> void:
@@ -280,6 +363,24 @@ func build(kind: int, tile: Vector2i) -> void:
 	var cell := tile - chunk * Generator.CHUNK
 	buildings[_wrap(chunk) * Generator.CHUNK + cell] = kind
 	shown[chunk].get_node("Objects").put(cell, Objects.BUILDINGS[kind])
+	var area := footprint(kind, tile)
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			if fields.erase(inside(Vector2i(x, y))):
+				_draw_field(inside(Vector2i(x, y)))
+
+
+## Both are tiles of the shown world. What is inside moves along.
+func move_building(from: Vector2i, to: Vector2i) -> void:
+	var old := inside(from)
+	var kind: int = buildings[old]
+	buildings.erase(old)
+	for chunk in shown:
+		if _wrap(chunk) == old / Generator.CHUNK:
+			shown[chunk].get_node("Objects").put(old % Generator.CHUNK, Vector3i(-1, -1, -1))
+	build(kind, to)
+	for things in [get_parent().crates, get_parent().drops, get_parent().plans]:
+		things.move_home(old, inside(to), Vector2(to - from) * TILE)
 
 
 ## Makes a sprite look like a building standing on a tile.
@@ -292,10 +393,12 @@ func show_building(sprite: Sprite2D, kind: int, tile: Vector2i) -> void:
 	sprite.position = (Vector2(tile) + Vector2(0.5, 0.5)) * TILE - Vector2(source.get_tile_data(Vector2i(look.y, look.z), 0).texture_origin)
 
 
-func _is_built_on(tile: Vector2i) -> bool:
-	if occupied.has(tile):
+func _is_built_on(tile: Vector2i, count_crates := true) -> bool:
+	if count_crates and occupied.has(tile):
 		return true
 	for place in buildings:
+		if place == moving:
+			continue
 		var area := footprint(buildings[place], place)
 		# The shortest way around the world.
 		var offset := (tile - area.position + Vector2i.ONE * Generator.SIZE) % Generator.SIZE
@@ -328,9 +431,16 @@ func tile_of(item: Dictionary) -> Vector2i:
 	return _wrap(item.chunk) * Generator.CHUNK + item.cell
 
 
+func _dry() -> void:
+	for tile in fields:
+		if fields[tile] > 0 and fields[tile] <= clock:
+			fields[tile] = 0.0
+			_draw_field(tile)
+
+
 func _regrow() -> void:
 	for tile in picked.keys():
-		if picked[tile] > clock or _is_built_on(tile) or dug.has(tile):
+		if picked[tile] > clock or _is_built_on(tile) or dug.has(tile) or fields.has(tile):
 			continue
 		var home = null
 		for chunk in shown:
@@ -413,7 +523,7 @@ func _show(chunk: Vector2i) -> void:
 	node.y_sort_enabled = true
 	var ground := Node2D.new()
 	ground.name = "Ground"
-	ground.z_index = -2  # below the shadows and everything that is sorted by height on screen
+	ground.z_index = -3  # below the farmland, also that of the next chunk, the shadows and everything that is sorted by height on screen
 	node.add_child(ground)
 	for i in Generator.LAYERS:
 		var layer := TileMapLayer.new()  # also if it is empty, digging may need it
@@ -425,6 +535,11 @@ func _show(chunk: Vector2i) -> void:
 		if not data[i].is_empty():
 			layer.tile_map_data = data[i]
 		ground.add_child(layer)
+	var field := TileMapLayer.new()  # whole tiles, without the edges of the ground
+	field.name = "Fields"
+	field.tile_set = GROUND_TILES
+	field.z_index = -2
+	node.add_child(field)
 	var objects := Objects.new()
 	objects.name = "Objects"
 	objects.tile_set = OBJECT_TILES
@@ -456,6 +571,12 @@ func _show(chunk: Vector2i) -> void:
 	if hidden_away:
 		_hide_away(node)
 	_draw_dug(chunk, dug.keys())
+	for tile in fields:
+		if tile / Generator.CHUNK == _wrap(chunk):
+			_draw_field(tile)
+	for tile in crops:
+		if tile / Generator.CHUNK == _wrap(chunk):
+			_draw_crop(tile)
 
 
 func _hide_away(chunk: Node2D) -> void:

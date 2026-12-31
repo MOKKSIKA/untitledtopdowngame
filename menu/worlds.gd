@@ -1,6 +1,7 @@
 extends Control
 
 const GAME := "res://main.tscn"
+const Generator := preload("res://world/world_generator.gd")
 
 static var folder := "user://worlds"  # one file per world
 static var current := ""  # file of the world being played
@@ -58,7 +59,7 @@ func _on_create(_text := "") -> void:
 	if file == null:
 		OS.alert("The world could not be saved: " + error_string(FileAccess.get_open_error()))
 		return
-	file.store_string(JSON.stringify({"name": world_name, "seed": randi()}))
+	file.store_string(JSON.stringify({"name": world_name, "seed": randi(), "shape": Generator.NEWEST_SHAPE}))
 	file.close()
 	name_input.clear()
 	create_button.disabled = true

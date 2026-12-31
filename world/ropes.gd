@@ -10,6 +10,8 @@ const PART := Rect2(7, 0, 3, 16)  # one piece of rope in it, from top to bottom
 const ROCKS := {"large rock": "boulder", "limestone": "limestone rock"}  # in the world -> loose, see crate.gd
 const PULLERS := ["cow", "ox"]
 const LENGTH := 34.0  # pixels between an animal and its rock
+const TRACK := 4.0  # pixels between the points a rock follows
+const MIDDLE := Vector2(0, 8)  # from the middle of the ground below a rock to its foot
 const SLIPS := 160.0  # pixels, a leash comes off when she is further away
 const TIED_REACH := 90.0  # the same for a rope that is only tied to a rock
 const HAND := Vector2(0, -11)  # from her feet
@@ -77,6 +79,7 @@ func hitch(animal: Node2D) -> void:
 	main.inventory.remove_from(main.inventory_screen.selected, 1)
 	main.animals.keep(animal)
 	animal.rock = waiting
+	animal.track.clear()
 	main.crates.set_pulled(waiting, true)
 	waiting = null
 	main.inventory_screen.say("It pulls the rock. Lead it with a leash")
@@ -160,11 +163,38 @@ func _physics_process(_delta: float) -> void:
 			unleash(animal)
 			main.inventory_screen.say("The leash slipped off")
 		if animal.rock:
-			_drag(animal.rock, animal.position)
+			_pull(animal)
 	queue_redraw()
 
 
-# In whole pixels, and around the corner of what is in the way.
+# The rock follows in the tracks of the animal, so it does not get caught on corners.
+func _pull(animal: Node2D) -> void:
+	var rock: Node2D = animal.rock
+	var track: Array[Vector2] = animal.track
+	if track.is_empty() or track[-1].distance_to(animal.place) >= TRACK:
+		track.append(animal.place)
+	var length := 0.0
+	var last := rock.position - MIDDLE
+	for point in track:
+		length += last.distance_to(point)
+		last = point
+	var rest := length + last.distance_to(animal.place) - LENGTH
+	while rest >= 1.0 and track:
+		var to := track[0] + MIDDLE
+		var away := rock.position.distance_to(to)
+		if away < 1.5:
+			track.pop_front()
+			continue
+		var next := rock.position.move_toward(to, rest).round()
+		if not main.crates.can_stand(next, rock.item):
+			track.clear()
+			_drag(rock, animal.position)
+			return
+		rest -= maxf(rock.position.distance_to(next), 1.0)
+		rock.position = next
+
+
+# Straight to it, in whole pixels, and around the corner of what is in the way.
 func _drag(rock: Node2D, to: Vector2) -> void:
 	var away := to - rock.position
 	if away.length() < LENGTH + 1:

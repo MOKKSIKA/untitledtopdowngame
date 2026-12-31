@@ -12,6 +12,7 @@ const ITEMS := {
 	"wood": preload(ICONS + "materials/wooditem.png"),
 	"rye": preload(ICONS + "food/ryeitem.png"),
 	"flax": preload(ICONS + "materials/flaxitem.png"),
+	"flax seeds": preload(ICONS + "seeds/flaxseeds.png"),
 	"flint": preload(ICONS + "minerals/flintitem.png"),
 	"stone": preload(ICONS + "minerals/stoneitem.png"),
 	"limestone": preload(ICONS + "minerals/limestoneitem.png"),
@@ -25,22 +26,35 @@ const ITEMS := {
 	# Temporary pictures, draw over the files to replace them.
 	"rope": preload(ICONS + "materials/ropeitem.png"),
 	"flax paper": preload(ICONS + "materials/flaxpaperitem.png"),
+	"flax cloth": preload(ICONS + "tools/flaxcloth.png"),
+	"sack": preload(ICONS + "tools/sack.png"),
 	"primitive blueprint sheet": preload(ICONS + "materials/blueprintitem.png"),
-	"flint knife": preload(ICONS + "tools/flintknife.png"),
+	"flint knife": preload(ICONS + "tools/stone/flintknife.png"),
 	"obsidian knife": preload(ICONS + "tools/obsidianknife.png"),
-	"stone hammer": preload(ICONS + "tools/stonehammer.png"),
-	"stone shovel": preload(ICONS + "tools/stoneshovel.png"),
+	"stone hammer": preload(ICONS + "tools/stone/stonehammer.png"),
+	"stone shovel": preload(ICONS + "tools/stone/stoneshovel.png"),
 	"clay": preload(ICONS + "minerals/clay_icon.png"),
 	"crate": preload("res://inventory/crate.tres"),
 	"map": preload(ICONS + "materials/map.png"),
-	"stone chisel": preload(ICONS + "tools/stonechisel.png"),  # temporary picture
+	"stone chisel": preload(ICONS + "tools/stone/stonechisel.png"),  # temporary picture
 	"stone anvil": preload(ICONS + "minerals/stoneanvil.png"),
-	"copper shears": preload(ICONS + "tools/coppersheers.png"),
+	"copper shears": preload(ICONS + "tools/copper/coppersheers.png"),
+	"copper knife": preload(ICONS + "tools/copper/copperknife.png"),
+	"copper hatchet": preload(ICONS + "tools/copper/copperhatchet.png"),
+	"copper pickaxe": preload(ICONS + "tools/copper/copperpickaxe.png"),
+	"copper shovel": preload(ICONS + "tools/copper/coppershovel.png"),
+	"copper hoe": preload(ICONS + "tools/copper/copperhoe.png"),
+	"copper watering can": preload(ICONS + "tools/copper/copperwateringcan.png"),
+	"full watering can": preload("res://inventory/full_watering_can.png"),  # the same with water in it
+	"copper bucket": preload("res://inventory/copper_bucket.tres"),
+	"water bucket": preload("res://inventory/water_bucket.tres"),
+	"milk bucket": preload("res://inventory/milk_bucket.tres"),
 	"leash": preload(ICONS + "tools/leash.png"),
+	"hide": preload(ICONS + "materials/hide.png"),
 	"wool": preload(ICONS + "materials/woolitem.png"),
 	"cloth": preload(ICONS + "materials/clothitem.png"),
 	"blueprint": preload(ICONS + "materials/permablueprint.png"),
-	"flint and pyrite": preload(ICONS + "tools/flintandpyrite.png"),
+	"flint and pyrite": preload(ICONS + "tools/stone/flintandpyrite.png"),
 	"charcoal": preload(ICONS + "fuel/charcoal.png"),
 	"copper ingot": preload(ICONS + "ingots/metalingots/copperingot.png"),
 	"tin ingot": preload(ICONS + "ingots/metalingots/tiningot.png"),
@@ -49,13 +63,16 @@ const ITEMS := {
 	"campfire": preload("res://inventory/campfire.tres"),
 	"crucible": preload("res://assets/sprites/world/workbenches/crucible.png"),
 	"mold": preload("res://inventory/mold.tres"),
+	"loom": preload("res://inventory/loom.tres"),
 }
-const RECIPES := {  # made at a crafting table, some also at a stump, or at an anvil
+const RECIPES := {  # made at a crafting table, some also at a stump, or at an anvil or a loom
 	"rope": {"flax": 3, "stone": 1},
 	"flax paper": {"flax": 9},
-	"primitive blueprint sheet": {"flax paper": 3},
+	"flax cloth": {"flax": 6},
+	"primitive blueprint sheet": {"flax cloth": 2},
+	"sack": {"rope": 1, "flax cloth": 3},  # for the backpack slot, see COSTS
 	"flint knife": {"flint": 2, "wood": 1, "flax": 1},
-	"obsidian knife": {"obsidian": 2, "wood": 1, "flax": 2},
+	"obsidian knife": {"wood": 3, "copper ingot": 1, "obsidian": 2},
 	"stone hammer": {"stone": 3, "wood": 2, "flax": 1},
 	"stone shovel": {"stone": 3, "wood": 2, "flax": 1},
 	"crate": {"wood": 8},
@@ -65,20 +82,31 @@ const RECIPES := {  # made at a crafting table, some also at a stump, or at an a
 	"leash": {"rope": 2},
 	"stone chisel": {"stone": 1, "flint": 1, "wood": 1},
 	"copper shears": {"copper ingot": 2},
+	"copper knife": {"copper ingot": 1, "wood": 1},
+	"copper hatchet": {"copper ingot": 2, "wood": 2},
+	"copper pickaxe": {"copper ingot": 3, "wood": 2},
+	"copper shovel": {"copper ingot": 1, "wood": 2},
+	"copper hoe": {"copper ingot": 2, "wood": 2},
+	"copper watering can": {"copper ingot": 3},
+	"copper bucket": {"copper ingot": 3},
 	"blueprint": {"cloth": 3, "primitive blueprint sheet": 1, "rope": 1, "copper ingot": 1},
 }
 const STUMP_RECIPES := [
-	"rope", "flax paper", "flint knife", "obsidian knife", "stone hammer", "stone shovel", "primitive blueprint sheet", "leash",
+	"rope", "flax paper", "flax cloth", "flint knife", "obsidian knife", "stone hammer", "stone shovel", "primitive blueprint sheet", "leash", "sack",
 ]
-const ANVIL_RECIPES := ["copper shears"]
+const ANVIL_RECIPES := ["copper shears", "copper knife", "copper hatchet", "copper pickaxe", "copper shovel", "copper hoe", "copper watering can", "copper bucket"]
+const LOOM_RECIPES := ["rope", "leash", "flax cloth", "cloth", "sack"]  # cloth is only made there
+const LOOM_COSTS := {"rope": {"flax": 3}}  # what is cheaper there
+const CRAFT_TIMES := {"Materials": 2.0, "Tools": 4.0, "Building": 3.0}  # seconds for one, by the groups below
+const BUCKETS := ["water bucket", "milk bucket", "full watering can"]  # full ones
 const RECIPE_GROUPS := {  # tabs of the crafting screen, every recipe is in one of them
-	"Materials": ["rope", "flax paper", "cloth", "leash"],
-	"Tools": ["flint knife", "obsidian knife", "stone hammer", "stone shovel", "stone chisel", "copper shears", "flint and pyrite", "map"],
+	"Materials": ["rope", "flax paper", "flax cloth", "cloth", "leash"],
+	"Tools": ["flint knife", "obsidian knife", "stone hammer", "stone shovel", "stone chisel", "copper shears", "copper knife", "copper hatchet", "copper pickaxe", "copper shovel", "copper hoe", "copper watering can", "copper bucket", "flint and pyrite", "map", "sack"],
 	"Building": ["primitive blueprint sheet", "blueprint", "crate"],
 }
 const STACK := 20  # most of one item in a slot, except tools
 const SLOTS := [8, 16, 24, 32]  # per level
-const COSTS := [{"flax": 5}, {"flax": 10, "flint": 3}, {"flax": 20, "stone": 10}]  # to reach the next level
+const COSTS := [{"sack": 1}, {"flax": 10, "flint": 3}, {"flax": 20, "stone": 10}]  # to reach the next level. The first is the sack in the backpack slot
 
 var level := 0
 var slots := []  # [item, count] or null
@@ -89,7 +117,16 @@ func _init() -> void:
 
 
 static func stack_size(item: String) -> int:
-	return 1 if item in RECIPE_GROUPS.Tools else STACK
+	return 1 if item in RECIPE_GROUPS.Tools or item in BUCKETS else STACK
+
+
+## What it takes at a workbench, or at the "stump".
+static func recipe(item: String, station: String) -> Dictionary:
+	return LOOM_COSTS.get(item, RECIPES[item]) if station == "loom" else RECIPES[item]
+
+
+static func craft_time(item: String) -> float:
+	return CRAFT_TIMES[RECIPE_GROUPS.keys().filter(func(group): return item in RECIPE_GROUPS[group])[0]]
 
 
 func has_room(item: String, amount := 1) -> bool:
@@ -158,6 +195,12 @@ func remove_from(slot: int, count: int) -> void:
 	changed.emit()
 
 
+## Makes something else out of what is in a slot, for example fills a bucket.
+func change(slot: int, item: String) -> void:
+	slots[slot] = [item, 1]
+	changed.emit()
+
+
 func count(item: String) -> int:
 	var total := 0
 	for slot in slots:
@@ -185,6 +228,7 @@ func upgrade() -> void:
 
 
 ## Makes an item out of its ingredients. Returns false and takes nothing if they are missing or there is no room.
+## Only the tests use it, the game takes its time: see crafting_screen.gd.
 func craft(item: String) -> bool:
 	if not can_pay(RECIPES[item]):
 		return false

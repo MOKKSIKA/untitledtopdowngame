@@ -45,7 +45,7 @@ func _initialize() -> void:
 	# Outdoors.
 	await _aim(_middle(here))
 	_check("not on top of her", main.builder.visible and not main.builder.fits)
-	await _aim(_middle(here + Vector2i(6, 0)))
+	await _aim(_middle(here + Vector2i(8, 0)))
 	_check("not too far away", not main.builder.fits)
 	var tile := here + Vector2i(1, 0)
 	await _aim(_middle(tile))

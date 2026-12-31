@@ -15,7 +15,7 @@ func _initialize() -> void:
 	_write('{"name":"A","seed":1}')
 	await _play()
 	var start: Vector2 = main.player.position
-	var bar: ProgressBar = main.inventory_screen.hunger_bar
+	var bar: TextureProgressBar = main.inventory_screen.hunger_bar
 	_check("a world without hunger starts full", main.hunger.value > 99.0 and bar.visible)
 	main.hunger.value = 50.0
 	main.hunger._process(60.0)
@@ -32,6 +32,7 @@ func _initialize() -> void:
 		main.inventory.add(food, 2)
 		main.hunger.value = 50.0
 		await _right_click()
+		_check("a drunk bucket is kept", food != "milk bucket" or main.inventory.count("copper bucket") == 1)
 		_check("eats one " + food, main.inventory.count(food) == 1 and absf(main.hunger.value - 50.0 - main.hunger.FOOD[food]) < 0.1)
 	main.hunger.value = 95.0
 	await _right_click()

@@ -1,4 +1,7 @@
-[gd_resource type="Theme" load_steps=8 format=3]
+[gd_resource type="Theme" load_steps=10 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/Pixelta.ttf" id="title"]
+[ext_resource type="FontVariation" path="res://menu/text_font.tres" id="text"]
 
 [sub_resource type="StyleBoxFlat" id="normal"]
 content_margin_left = 20.0
@@ -61,10 +64,11 @@ content_margin_bottom = 20.0
 bg_color = Color(0.95, 0.85, 0.6, 1)
 
 [resource]
+default_font = ExtResource("text")
 AcceptDialog/styles/panel = SubResource("dialog")
 Button/colors/font_color = Color(0.95, 0.9, 0.8, 1)
 Button/colors/font_disabled_color = Color(0.95, 0.9, 0.8, 0.35)
-Button/font_sizes/font_size = 48
+Button/font_sizes/font_size = 30
 Button/styles/disabled = SubResource("pressed")
 Button/styles/focus = SubResource("focus")
 Button/styles/hover = SubResource("hover")
@@ -76,10 +80,13 @@ HSlider/styles/grabber_area = SubResource("bar_fill")
 HSlider/styles/grabber_area_highlight = SubResource("bar_fill")
 HSlider/styles/slider = SubResource("bar")
 ItemList/colors/font_color = Color(0.95, 0.9, 0.8, 1)
-ItemList/font_sizes/font_size = 40
+ItemList/font_sizes/font_size = 30
 ItemList/styles/panel = SubResource("pressed")
-Label/font_sizes/font_size = 36
-LineEdit/font_sizes/font_size = 40
+Label/font_sizes/font_size = 20
+LineEdit/font_sizes/font_size = 30
 LineEdit/styles/focus = SubResource("focus")
 LineEdit/styles/normal = SubResource("pressed")
-TooltipLabel/font_sizes/font_size = 28
+TitleLabel/base_type = &"Label"
+TitleLabel/font_sizes/font_size = 100
+TitleLabel/fonts/font = ExtResource("title")
+TooltipLabel/font_sizes/font_size = 15

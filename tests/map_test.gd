@@ -16,20 +16,25 @@ func _initialize() -> void:
 	Worlds.current = folder + "/a.json"
 	_write('{"name":"A","seed":1}')
 	await _play()
+	await _looked()
 	var start := _seen()
-	_check("what is around her is known from the start", start > 700 and start < 900)
+	_check("what is around her is known from the start", start > 12000 and start < 13500)
 	main.inventory.add("flax paper", 3)
 	main.inventory.add("rope")
 	_check("a map can be crafted", main.inventory.craft("map") and main.inventory.count("map") == 1 and main.inventory.count("rope") == 0)
 	var from: Vector2 = main.player.position
 	main.player.position += Vector2(16 * 40, 0)
-	await _frames(3)
+	await _looked()
 	_check("walking uncovers more, also without the map", _seen() > start)
 	main.player.position = Vector2(4, 4)
-	await _frames(3)
+	await _looked()
 	_check("across the edge of the world too", map.explored[map.SIZE * map.SIZE - 1] > 0 and map.explored[0] > 0)
 	main.player.position = from
-	await _frames(3)
+	await _looked()
+	var here := Vector2i((from / 16).floor())
+	_check("every tile has its own pixel", range(-8, 9).all(func(x):
+		var made: Vector3i = main.terrain.generator.get_tile(here.x + x, here.y + 5)
+		return map.explored[(here.y + 5) * map.SIZE + here.x + x] == (made.x if made.y == 255 else made.y) + 1))
 
 	view.screen.show()
 	view._refresh()
@@ -87,19 +92,24 @@ func _initialize() -> void:
 	await _play()
 	_check("saved", map.unlocked and map.explored == known and not map.slot.visible)
 	_check("waypoints too", map.waypoints == marked)
-	var old := PackedByteArray()
-	old.resize(map.SIZE * map.SIZE / 4)
-	old[old.size() - 1] = 65
-	map.explored.fill(0)
-	map.load_data({"explored": Marshalls.raw_to_base64(old.compress(FileAccess.COMPRESSION_DEFLATE))})
-	_check("maps from before the zoom are kept", _seen() == 4 and map.explored[-1] == 65)
+	await _looked()
+	var made: Vector3i = main.terrain.generator.get_tile(2047, 2047)
+	for width in [512, 256]:
+		var old := PackedByteArray()
+		old.resize(width * width)
+		old[old.size() - 1] = 65
+		map.load_data({"explored": Marshalls.raw_to_base64(old.compress(FileAccess.COMPRESSION_DEFLATE))})
+		var tiles: int = (2048 / width) ** 2
+		_check("a map with %d pixels each way is kept" % width, _seen() == tiles and map.explored[-1] == 65 + map.ROUGH and map.rough.size() == 1)
+		await _looked()
+		_check("and gets its tiles", _seen() == tiles and map.explored[-1] == (made.x if made.y == 255 else made.y) + 1)
 	for broken in ['5', '{"unlocked":"x","explored":7}', '{"unlocked":true,"explored":"AAAA","waypoints":[5,[1,2],[1,2,"x"],[-1,99999,99]]}']:
 		change_scene_to_file("res://menu/main_menu.tscn")
 		await _frames(3)
 		_write('{"name":"A","seed":1,"map":%s}' % broken)
 		change_scene_to_file("res://main.tscn")
 		await _frames(4)
-		_check("damaged map %s still works" % broken, current_scene.inventory_screen.map_page.explored.size() == 512 * 512)
+		_check("damaged map %s still works" % broken, current_scene.inventory_screen.map_page.explored.size() == 2048 * 2048)
 
 	change_scene_to_file("res://menu/main_menu.tscn")
 	await _frames(3)
@@ -111,6 +121,13 @@ func _initialize() -> void:
 
 func _seen() -> int:
 	return map.explored.size() - map.explored.count(0)
+
+
+# Until everything around her was looked up on the other thread.
+func _looked() -> void:
+	await _frames(3)
+	while map.task >= 0 or map.rough:
+		await process_frame
 
 
 func _write(text: String) -> void:

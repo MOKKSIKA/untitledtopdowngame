@@ -66,6 +66,15 @@ func clear_area(tiles: Rect2) -> void:
 			drop.age = 0.0
 
 
+## A house was moved.
+func move_home(from: Vector2i, to: Vector2i, way: Vector2) -> void:
+	for drop in list:
+		if drop.home == from:
+			drop.home = to
+			drop.from += way
+			drop.place += way
+
+
 func to_data() -> Array:
 	var size := float(main.terrain.Generator.SIZE * main.terrain.TILE)
 	return list.map(func(drop):
