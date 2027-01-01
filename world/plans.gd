@@ -75,14 +75,15 @@ func to_data() -> Array:
 		return [plan.what, fposmod(plan.position.x, size), fposmod(plan.position.y, size), home, int(plan.sheet)])
 
 
-func load_data(data: Variant) -> void:
+func load_data(data: Variant, is_old := false) -> void:
 	if data is not Array:
 		return
 	for entry in data:
 		if entry is Array and entry.size() == 5 and entry[0] is String and main.builder.COSTS.has(entry[0]) and entry.slice(1).all(func(part): return part is float):
 			var home: Vector2i = main._tile(entry[3]) if entry[3] >= 0 else main.room.OUTSIDE
 			if home == main.room.OUTSIDE or main.terrain.buildings.has(home):
-				add(entry[0], Vector2(entry[1], entry[2]), home, entry[4] == 1.0)
+				var shift: float = main.crates.to_line(entry[0]) if is_old and main.builder.house(entry[0]) < 0 else 0.0
+				add(entry[0], Vector2(entry[1] + shift, entry[2]), home, entry[4] == 1.0)
 
 
 # After builder.gd, so a click that puts a plan down does not take it away again.

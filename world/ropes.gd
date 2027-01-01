@@ -86,6 +86,7 @@ func hitch(animal: Node2D) -> void:
 
 
 func untie(animal: Node2D) -> void:
+	animal.rock.position = main.crates.closest_free(animal.rock.position, animal.rock.item)
 	main.crates.set_pulled(animal.rock, false)
 	_give_back(ROPE, animal.rock.position)
 	animal.rock = null
@@ -131,7 +132,7 @@ func _carve(target: Dictionary) -> void:
 	main.breaker.stone_hit.play(main.breaker.STONE_HIT_START)
 	var place := rock.position
 	main.crates.remove(rock)
-	main.crates.place(place, "stone anvil")
+	main.crates.place(main.crates.snap(place - MIDDLE, "stone anvil"), "stone anvil")
 	main.breaker.target = {}
 
 
@@ -144,7 +145,8 @@ func _loosen(target: Dictionary) -> Node2D:
 	var look := 1 if objects.get_cell_atlas_coords(target.cell).x == 0 else 2
 	var damage: int = main.terrain.damage(target, 0)
 	main.terrain.take_away(target)
-	var rock: Node2D = main.crates.place(place, "%s %d" % [ROCKS[target.type], look])
+	var kind := "%s %d" % [ROCKS[target.type], look]
+	var rock: Node2D = main.crates.place(main.crates.snap(place - MIDDLE, kind), kind)
 	rock.damage = damage
 	main.breaker.target = {}
 	return rock

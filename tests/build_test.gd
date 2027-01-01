@@ -14,12 +14,11 @@ var main: Node2D
 func _initialize() -> void:
 	var bag := Inventory.new()
 	bag.add("flax", 60)
-	bag.add("stone")
-	_check("rope from 3 flax and 1 stone", bag.craft("rope") and bag.count("flax") == 57 and bag.count("stone") == 0)
+	_check("rope from 3 flax", bag.craft("rope") and bag.count("flax") == 57)
 	for i in 6:
-		bag.craft("flax cloth")
-	_check("flax cloth from 6 flax", bag.count("flax cloth") == 6 and bag.count("flax") == 21)
-	_check("blueprint sheet from 2 flax cloth, and they stack", bag.craft(SHEET) and bag.craft(SHEET) and bag.count("flax cloth") == 2 and bag.slots.has([SHEET, 2]))
+		bag.craft("linen")
+	_check("linen from 6 flax", bag.count("linen") == 6 and bag.count("flax") == 21)
+	_check("blueprint sheet from 2 linen, and they stack", bag.craft(SHEET) and bag.craft(SHEET) and bag.count("linen") == 2 and bag.slots.has([SHEET, 2]))
 	var grouped := []
 	for group in Inventory.RECIPE_GROUPS.values():
 		grouped.append_array(group)

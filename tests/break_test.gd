@@ -59,7 +59,9 @@ func _initialize() -> void:
 	_check("still there with 1 hp", objects.get_cell_source_id(cell) == 1 and main.inventory.count("wood") == 0)
 	Input.action_press("hit")
 	main.breaker.hit()
-	_check("breaks at 0 hp and drops wood", main.drops.list.size() == 4)
+	var acorns: Array = main.drops.list.filter(func(drop): return drop.item == "acorn")
+	_check("breaks at 0 hp and drops wood and acorns", main.drops.list.size() - acorns.size() == 4 and acorns.size() in [1, 2])
+	acorns.map(main.drops.remove)
 	main.inventory.slots[0] = null
 	_check("leaves its stump and the top falls", objects.type_of(cell) == "stump" and objects.get_children().any(func(child): return child.get_class() == "Node2D"))
 	await _aim(Vector2(0, -4))
@@ -121,7 +123,7 @@ func _initialize() -> void:
 	main.inventory.slots = [["wood", 2], ["stone", 1], ["flint knife", 1], ["obsidian knife", 1], ["stone hammer", 1], null, null, null]
 	await _aim(Vector2(0, -4))
 	var stump: Dictionary = main.breaker.target
-	for tool in [["copper knife", 1, 1, 1], ["copper hatchet", 5, 1, 1], ["copper pickaxe", 1, 5, 1], ["copper shovel", 1, 1, 3]]:
+	for tool in [["copper knife", 1, 1, 1], ["copper hatchet", 5, 1, 1], ["copper pickaxe", 1, 5, 1], ["copper shovel", 1, 1, 3], ["bronze knife", 1, 1, 1], ["bronze hatchet", 8, 1, 1], ["bronze pickaxe", 1, 7, 1]]:
 		main.inventory.slots[7] = [tool[0], 1]
 		main.inventory_screen._select(7)
 		var strengths := []
@@ -146,10 +148,12 @@ func _initialize() -> void:
 	_check("trees grow back later", main.terrain.picked[tile] < INF)
 	main.terrain.picked[tile] = 0.0
 	await create_timer(1.2).timeout
-	_check("but not on top of the player", main.terrain.picked.has(tile))
+	_check("but not on top of the player", main.terrain.picked[tile] == 0.0 and objects.get_cell_source_id(cell) == -1)
 	main.player.position.y += 40
 	await create_timer(1.2).timeout
-	_check("they do once the player has left", not main.terrain.picked.has(tile))
+	_check("they do once the player has left, from a seed", main.terrain.trees[tile][0] == "oak" and objects.type_of(cell) == "sapling")
+	main.terrain.trees.erase(tile)
+	main.terrain.picked.erase(tile)
 
 	await _put(11, Vector2i(0, 0))
 	await _aim(Vector2(0, -6))
@@ -172,7 +176,7 @@ func _initialize() -> void:
 	await create_timer(1.6).timeout
 	_check("full bag: the stones stay on the ground, and it says so", main.drops.list.reduce(func(sum, drop): return sum + drop.amount, 0) == 4 and main.inventory_screen.hint.text == "No room for stone")
 
-	for expected in [["malachite", 16, "flint knife", "stone hammer"], ["cassiterite", 15, "stone hammer", "copper pickaxe"], ["pyrite", 18, "copper hatchet", "stone hammer"]]:
+	for expected in [["malachite", 16, "flint knife", "stone hammer"], ["cassiterite", 15, "stone hammer", "copper pickaxe"], ["cassiterite", 15, "bronze hatchet", "bronze pickaxe"], ["pyrite", 18, "copper hatchet", "stone hammer"]]:
 		await _put(expected[1], Vector2i(0, 0))
 		main.terrain.damaged.clear()
 		main.breaker.target = {type = expected[0], chunk = chunk, cell = cell}

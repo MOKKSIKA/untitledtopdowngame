@@ -11,8 +11,17 @@ const ITEMS := {
 	"cooked steak": preload(ICONS + "food/cookedsteak.png"),
 	"wood": preload(ICONS + "materials/wooditem.png"),
 	"rye": preload(ICONS + "food/ryeitem.png"),
+	"flour": preload(ICONS + "food/flour.png"),
+	"dough": preload(ICONS + "food/dough.png"),
+	"rye bread": preload(ICONS + "food/ryebread.png"),
 	"flax": preload(ICONS + "materials/flaxitem.png"),
 	"flax seeds": preload(ICONS + "seeds/flaxseeds.png"),
+	"birch seeds": preload("res://inventory/birch_seeds.tres"),  # these six are from the pictures of the trees
+	"acorn": preload("res://inventory/acorn.tres"),
+	"pine cone": preload("res://inventory/pine_cone.tres"),
+	"redwood cone": preload("res://inventory/redwood_cone.tres"),
+	"spruce cone": preload("res://inventory/spruce_cone.tres"),
+	"willow seeds": preload("res://inventory/willow_seeds.tres"),
 	"flint": preload(ICONS + "minerals/flintitem.png"),
 	"stone": preload(ICONS + "minerals/stoneitem.png"),
 	"limestone": preload(ICONS + "minerals/limestoneitem.png"),
@@ -25,15 +34,16 @@ const ITEMS := {
 	"sulfur": preload(ICONS + "ores/sulfuritem.png"),
 	# Temporary pictures, draw over the files to replace them.
 	"rope": preload(ICONS + "materials/ropeitem.png"),
-	"flax paper": preload(ICONS + "materials/flaxpaperitem.png"),
-	"flax cloth": preload(ICONS + "tools/flaxcloth.png"),
+	"linen": preload(ICONS + "materials/flaxcloth.png"),
 	"sack": preload(ICONS + "tools/sack.png"),
 	"primitive blueprint sheet": preload(ICONS + "materials/blueprintitem.png"),
 	"flint knife": preload(ICONS + "tools/stone/flintknife.png"),
 	"obsidian knife": preload(ICONS + "tools/obsidianknife.png"),
 	"stone hammer": preload(ICONS + "tools/stone/stonehammer.png"),
 	"stone shovel": preload(ICONS + "tools/stone/stoneshovel.png"),
-	"clay": preload(ICONS + "minerals/clay_icon.png"),
+	"clay": preload(ICONS + "minerals/pileofclay.png"),
+	"unfired brick": preload(ICONS + "materials/unfiredbrick.png"),
+	"brick": preload(ICONS + "materials/brick.png"),
 	"crate": preload("res://inventory/crate.tres"),
 	"map": preload(ICONS + "materials/map.png"),
 	"stone chisel": preload(ICONS + "tools/stone/stonechisel.png"),  # temporary picture
@@ -44,6 +54,9 @@ const ITEMS := {
 	"copper pickaxe": preload(ICONS + "tools/copper/copperpickaxe.png"),
 	"copper shovel": preload(ICONS + "tools/copper/coppershovel.png"),
 	"copper hoe": preload(ICONS + "tools/copper/copperhoe.png"),
+	"bronze knife": preload("res://inventory/bronze_knife.png"),  # these three are the copper ones in the colors of the bronze ingot, until they are drawn
+	"bronze hatchet": preload("res://inventory/bronze_hatchet.png"),
+	"bronze pickaxe": preload("res://inventory/bronze_pickaxe.png"),
 	"copper watering can": preload(ICONS + "tools/copper/copperwateringcan.png"),
 	"full watering can": preload("res://inventory/full_watering_can.png"),  # the same with water in it
 	"copper bucket": preload("res://inventory/copper_bucket.tres"),
@@ -64,21 +77,38 @@ const ITEMS := {
 	"crucible": preload("res://assets/sprites/world/workbenches/crucible.png"),
 	"mold": preload("res://inventory/mold.tres"),
 	"loom": preload("res://inventory/loom.tres"),
+	"mill": preload("res://assets/sprites/world/workbenches/mill.png"),
+	"pottery table": preload("res://inventory/pottery_table.tres"),
+	"kiln": preload("res://inventory/kiln.tres"),
+	"deer fur bed": preload("res://inventory/deer_fur_bed.tres"),
+	"unfired jug": preload(ICONS + "furniture/wetpottery.png"),
+	"jug": preload("res://inventory/jug.tres"),
+	"half-full jug": preload("res://inventory/water_jug.tres"),
+	"full jug": preload("res://inventory/water_jug.tres"),
+	"bronze lantern": preload("res://inventory/bronze_lantern.tres"),
+	"deer hoodie": preload("res://inventory/deer_hoodie.tres"),  # no icon drawn yet, so this is cut from the one she wears
 }
-const RECIPES := {  # made at a crafting table, some also at a stump, or at an anvil or a loom
-	"rope": {"flax": 3, "stone": 1},
-	"flax paper": {"flax": 9},
-	"flax cloth": {"flax": 6},
-	"primitive blueprint sheet": {"flax cloth": 2},
-	"sack": {"rope": 1, "flax cloth": 3},  # for the backpack slot, see COSTS
+const RENAMED := {"flax cloth": "linen", "flax paper": "linen"}  # in older world files -> what it is now
+const CLOTHES := {  # what she can wear -> its pictures, in the same order as those of her walk
+	"deer hoodie": preload("res://assets/sprites/characters/clothes/deerhidehoodie.png"),
+}
+const RECIPES := {  # made at a crafting table, some also at a stump, or at an anvil, a loom or one of ONLY_AT
+	"rope": {"flax": 3},
+	"linen": {"flax": 6},
+	"primitive blueprint sheet": {"linen": 2},
+	"sack": {"rope": 1, "linen": 3},  # for the backpack slot, see COSTS
 	"flint knife": {"flint": 2, "wood": 1, "flax": 1},
-	"obsidian knife": {"wood": 3, "copper ingot": 1, "obsidian": 2},
+	"obsidian knife": {"wood": 1, "obsidian": 2, "rope": 1},
 	"stone hammer": {"stone": 3, "wood": 2, "flax": 1},
 	"stone shovel": {"stone": 3, "wood": 2, "flax": 1},
 	"crate": {"wood": 8},
-	"map": {"flax paper": 3, "rope": 1},  # for the map tab, see map_page.gd
+	"map": {"linen": 2, "rope": 1},  # for the map tab, see map_page.gd
 	"flint and pyrite": {"flint": 1, "pyrite": 1},
 	"cloth": {"wool": 2},
+	"deer hoodie": {"hide": 3, "rope": 1},
+	"flour": {"rye": 2},
+	"unfired jug": {"clay": 6},
+	"unfired brick": {"clay": 1},
 	"leash": {"rope": 2},
 	"stone chisel": {"stone": 1, "flint": 1, "wood": 1},
 	"copper shears": {"copper ingot": 2},
@@ -89,27 +119,42 @@ const RECIPES := {  # made at a crafting table, some also at a stump, or at an a
 	"copper hoe": {"copper ingot": 2, "wood": 2},
 	"copper watering can": {"copper ingot": 3},
 	"copper bucket": {"copper ingot": 3},
+	"bronze knife": {"bronze ingot": 1, "wood": 1},
+	"bronze hatchet": {"bronze ingot": 2, "wood": 2},
+	"bronze pickaxe": {"bronze ingot": 3, "wood": 2},
+	"bronze lantern": {"bronze ingot": 2, "rope": 1},
 	"blueprint": {"cloth": 3, "primitive blueprint sheet": 1, "rope": 1, "copper ingot": 1},
 }
 const STUMP_RECIPES := [
-	"rope", "flax paper", "flax cloth", "flint knife", "obsidian knife", "stone hammer", "stone shovel", "primitive blueprint sheet", "leash", "sack",
+	"rope", "linen", "flint knife", "obsidian knife", "stone hammer", "stone shovel", "primitive blueprint sheet", "leash", "sack",
 ]
-const ANVIL_RECIPES := ["copper shears", "copper knife", "copper hatchet", "copper pickaxe", "copper shovel", "copper hoe", "copper watering can", "copper bucket"]
-const LOOM_RECIPES := ["rope", "leash", "flax cloth", "cloth", "sack"]  # cloth is only made there
-const LOOM_COSTS := {"rope": {"flax": 3}}  # what is cheaper there
-const CRAFT_TIMES := {"Materials": 2.0, "Tools": 4.0, "Building": 3.0}  # seconds for one, by the groups below
-const BUCKETS := ["water bucket", "milk bucket", "full watering can"]  # full ones
+const STUMP_TOOLS := {"rope": "stone"}  # what she also needs there, but keeps
+const ANVIL_RECIPES := ["copper shears", "copper knife", "copper hatchet", "copper pickaxe", "copper shovel", "copper hoe", "copper watering can", "copper bucket", "bronze knife", "bronze hatchet", "bronze pickaxe", "bronze lantern"]
+const LOOM_RECIPES := ["rope", "leash", "linen", "cloth", "sack", "deer hoodie"]
+const LOOM_ONLY := ["cloth", "deer hoodie"]
+const ONLY_AT := {"mill": ["flour"], "pottery table": ["unfired jug", "unfired brick"]}  # workbenches that make nothing else
+const CRAFT_TIMES := {"Materials": 2.0, "Tools": 4.0, "Clothes": 4.0, "Building": 3.0}  # seconds for one, by the groups below
+const BUCKETS := ["water bucket", "milk bucket", "full watering can", "half-full jug", "full jug"]  # full ones
 const RECIPE_GROUPS := {  # tabs of the crafting screen, every recipe is in one of them
-	"Materials": ["rope", "flax paper", "flax cloth", "cloth", "leash"],
-	"Tools": ["flint knife", "obsidian knife", "stone hammer", "stone shovel", "stone chisel", "copper shears", "copper knife", "copper hatchet", "copper pickaxe", "copper shovel", "copper hoe", "copper watering can", "copper bucket", "flint and pyrite", "map", "sack"],
-	"Building": ["primitive blueprint sheet", "blueprint", "crate"],
+	"Materials": ["rope", "linen", "cloth", "leash", "flour"],
+	"Tools": ["flint knife", "obsidian knife", "stone hammer", "stone shovel", "stone chisel", "copper shears", "copper knife", "copper hatchet", "copper pickaxe", "copper shovel", "copper hoe", "copper watering can", "copper bucket", "bronze knife", "bronze hatchet", "bronze pickaxe", "bronze lantern", "flint and pyrite", "map", "sack"],
+	"Clothes": ["deer hoodie"],
+	"Building": ["primitive blueprint sheet", "blueprint", "crate", "unfired jug", "unfired brick"],
 }
-const STACK := 20  # most of one item in a slot, except tools
+const STACK := 20  # most of one item in a slot, except tools and clothes
 const SLOTS := [8, 16, 24, 32]  # per level
-const COSTS := [{"sack": 1}, {"flax": 10, "flint": 3}, {"flax": 20, "stone": 10}]  # to reach the next level. The first is the sack in the backpack slot
+const COSTS := [{"sack": 1}, {"flax": 10, "flint": 3}, {"linen": 2, "hide": 2}]  # to reach the next level. The first is the sack in the backpack slot
+
+const LIGHTERS := ["flint and pyrite"]
+const LIT_LANTERN := preload("res://inventory/bronze_lantern_lit.tres")
+const PLACES := {"worn": CLOTHES, "lighter": LIGHTERS, "lantern": ["bronze lantern"]}  # variables below for what has a slot of its own -> what fits
 
 var level := 0
 var slots := []  # [item, count] or null
+var worn := ""  # one of CLOTHES
+var lighter := ""
+var lantern := ""
+var lit := false  # the lantern
 
 
 func _init() -> void:
@@ -117,12 +162,7 @@ func _init() -> void:
 
 
 static func stack_size(item: String) -> int:
-	return 1 if item in RECIPE_GROUPS.Tools or item in BUCKETS else STACK
-
-
-## What it takes at a workbench, or at the "stump".
-static func recipe(item: String, station: String) -> Dictionary:
-	return LOOM_COSTS.get(item, RECIPES[item]) if station == "loom" else RECIPES[item]
+	return 1 if item in RECIPE_GROUPS.Tools or item in BUCKETS or CLOTHES.has(item) else STACK
 
 
 static func craft_time(item: String) -> float:
@@ -201,12 +241,49 @@ func change(slot: int, item: String) -> void:
 	changed.emit()
 
 
+## The place is one of PLACES.
+func can_wear(slot: int, place := "worn") -> bool:
+	return slots[slot][0] in PLACES[place] if slots[slot] else get(place) != ""
+
+
+## Changes what she wears or lights with for what is in a slot: puts it on, takes it off into an empty one, or swaps. Nothing else fits.
+func wear(slot: int, place := "worn") -> void:
+	if not can_wear(slot, place):
+		return
+	var before: String = get(place)
+	set(place, slots[slot][0] if slots[slot] else "")
+	slots[slot] = [before, 1] if before else null
+	lit = lit and lantern != ""
+	changed.emit()
+
+
 func count(item: String) -> int:
 	var total := 0
 	for slot in slots:
 		if slot and slot[0] == item:
 			total += slot[1]
 	return total
+
+
+## Whether she has one with her, also in the slot for the lighter.
+func has(item: String) -> bool:
+	return lighter == item or count(item) > 0
+
+
+## Of the one in its slot, or null.
+func lantern_picture() -> Texture2D:
+	return null if not lantern else LIT_LANTERN if lit else ITEMS[lantern]
+
+
+## Lights the lantern in its slot or puts it out. Returns what to tell her, or "".
+func switch_lantern() -> String:
+	if not lantern:
+		return "Put a lantern in the lantern slot first" if count("bronze lantern") else ""
+	if not lit and not LIGHTERS.any(has):
+		return "It takes flint and pyrite to light it"
+	lit = not lit
+	changed.emit()
+	return ""
 
 
 ## What the next level costs, empty at the highest one.
@@ -261,7 +338,7 @@ func pay(cost: Dictionary) -> void:
 
 
 func to_data() -> Dictionary:
-	return {"level": level, "slots": slots}
+	return {"level": level, "slots": slots, "worn": worn, "lighter": lighter, "lantern": lantern, "lit": lit}
 
 
 ## Takes what is usable from a world file, whatever is in there.
@@ -270,11 +347,16 @@ func load_data(data: Variant) -> void:
 		return
 	if data.get("level") is float:
 		level = clampi(int(data.level), 0, COSTS.size())
+	for place in PLACES:
+		set(place, data[place] if data.get(place) is String and data[place] in PLACES[place] else "")
+	lit = lantern != "" and data.get("lit") is bool and data.lit
 	slots.clear()
 	slots.resize(SLOTS[level])
 	if data.get("slots") is Array:
 		for i in mini(slots.size(), data.slots.size()):
 			var slot = data.slots[i]
+			if slot is Array and slot.size() == 2:
+				slot[0] = RENAMED.get(slot[0], slot[0])
 			if slot is Array and slot.size() == 2 and slot[0] is String and ITEMS.has(slot[0]) and slot[1] is float and slot[1] >= 1:
 				slots[i] = [slot[0], mini(int(slot[1]), stack_size(slot[0]))]
 	changed.emit()

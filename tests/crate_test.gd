@@ -52,6 +52,21 @@ func _initialize() -> void:
 	_check("shown at the mouse", main.builder.visible and main.builder.fits)
 	await _click(MOUSE_BUTTON_LEFT, 0.8)
 	_check("a click puts down one, holding on does not hit it", main.crates.get_child_count() == 1 and main.inventory.count("crate") == 3 and main.crates.get_child(0).damage == 0)
+	var contents = main.inventory_screen.contents
+	await _aim(_middle(tile))
+	_check("a crate at the mouse shows that it is empty", contents.visible and contents.get_node("Lines/Title").text == "Crate:  Empty")
+	main.crates.get_child(0).inventory.slots[3] = ["wood", 7]
+	await _frames(2)
+	var shown: Array = contents.get_node("Lines/Items").get_children().filter(func(box): return box.visible)
+	_check("and what is put in", shown.size() == 1 and shown[0].get_node("Count").text == "7" and contents.get_node("Lines/Title").text == "Crate")
+	main.player.position.x -= 64
+	await _aim(_middle(tile))
+	_check("also out of reach", contents.visible and main.breaker.target.is_empty())
+	main.player.position.x += 64
+	main.crates.get_child(0).inventory.slots[3] = null
+	await _aim(_middle(here + Vector2i(-3, 0)))
+	_check("nothing when the mouse is elsewhere", not contents.visible)
+	await _aim(_middle(tile))
 	_check("nothing else can stand or be dug there", not main.terrain.is_free(tile) and not main.terrain.can_build(0, tile + Vector2i(1, 1)) and main.terrain.find_ground(_middle(tile), 40).is_empty())
 	Input.action_press("move_right")
 	for i in 30:
@@ -114,12 +129,56 @@ func _initialize() -> void:
 	await create_timer(1.5).timeout
 	_check("and gives back the crate and everything in it", main.inventory.count("crate") == crates + 1 and main.inventory.count("flax") == 12)
 
+	await _test_behind()
+
 	change_scene_to_file("res://menu/main_menu.tscn")
 	await _frames(3)
 	DirAccess.remove_absolute(Worlds.current)
 	DirAccess.remove_absolute(folder)
 	print("failed: ", failed)
 	quit(failed)
+
+
+# What she stands behind is not in the way of what is drawn behind it.
+func _test_behind() -> void:
+	if main.room.is_inside():
+		main.room.leave()
+	while main.crates.get_child_count():
+		main.crates.remove(main.crates.get_child(0))
+	for animal in main.animals.get_children():
+		main.animals.remove_child(animal)
+		animal.remove()
+	for part in main.animals.herds:
+		main.animals.herds[part] = []
+	main.inventory.slots.fill(null)
+	var kiln = main.crates.place(main.crates.snap(_middle(here), "kiln"), "kiln")
+	var spot := here + Vector2i(0, -2)
+	var objects = main.terrain.shown[spot / 32].get_node("Objects")
+	for y in range(-5, 4):
+		for x in range(-4, 5):
+			var near := here + Vector2i(x, y)
+			main.terrain.shown[near / 32].get_node("Objects").erase_cell(near % 32)
+	objects.put(spot % 32, Vector3i(11, 0, 0))
+	var point: Vector2 = kiln.position + Vector2(-4, -36)
+	main.player.position = kiln.position + Vector2(0, 8)
+	await _aim(point)
+	_check("in front of a kiln she uses the kiln", main.breaker.target.get("crate") == kiln)
+	main.player.position = kiln.position + Vector2(26, -22)
+	await _aim(point)
+	_check("behind it, the rock that it covers", main.breaker.target.get("type") == "large rock")
+	objects.erase_cell(spot % 32)
+	await _aim(point)
+	_check("or the kiln, when there is nothing else", main.breaker.target.get("crate") == kiln)
+	var crate = main.crates.place(main.crates.snap(_middle(spot)))
+	await _aim(point)
+	_check("or a crate", main.breaker.target.get("crate") == crate)
+	main.crates.remove(crate)
+	main.crates.remove(kiln)
+
+	# A world from before there were tiles of 2x2.
+	main.crates.load_data([[2048.0 + 8, 2048.0, -1.0, {}, "kiln", -1.0, -1.0], [2048.0 + 8, 2064.0, -1.0, {}, "mold", -1.0, -1.0], [2048.0 + 40, 2048.0, -1.0, {}]], true)
+	_check("older workbenches move onto the lines, crates stay", main.crates.get_children().map(func(thing): return fposmod(thing.position.x, 16)) == [0.0, 0.0, 8.0])
+	_check("the mold is still under it", main.crates.get_child(1).position - main.crates.get_child(0).position == Vector2(0, 16))
 
 
 func _middle(tile: Vector2i) -> Vector2:

@@ -86,6 +86,8 @@ func load_data(data: Variant) -> void:
 	if data is not Array:
 		return
 	for entry in data:
+		if entry is Array and entry.size() in [5, 6]:
+			entry[0] = Inventory.RENAMED.get(entry[0], entry[0])
 		if entry is Array and entry.size() in [5, 6] and entry[0] is String and Inventory.ITEMS.has(entry[0]) and entry.slice(1).all(func(part): return part is float) and entry[1] >= 1:
 			var place := Vector2(entry[2], entry[3])
 			var home: Vector2i = main._tile(entry[5]) if entry.size() == 6 else main.room.OUTSIDE

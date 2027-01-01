@@ -40,10 +40,15 @@ func _test_rules() -> void:
 	for i in 40:
 		bag.add("flax")
 		bag.add("flint")
-		bag.add("stone")
+		bag.add("linen")
+		bag.add("hide")
 	bag.upgrade()
 	bag.upgrade()
 	_check("highest level", bag.level == 3 and bag.slots.size() == 32 and bag.upgrade_cost().is_empty() and not bag.can_upgrade())
+
+	var old := Inventory.new()
+	old.load_data({"level": 0.0, "slots": [["flax paper", 3.0], ["flax cloth", 2.0], ["nonsense", 1.0]]})
+	_check("old worlds get linen for flax paper and flax cloth", old.slots.slice(0, 3) == [["linen", 3], ["linen", 2], null])
 
 	var order := Inventory.new()
 	order.add("flax", 25)
@@ -71,6 +76,21 @@ func _test_rules() -> void:
 	_check("no room: nothing is taken", not maker.craft("stone hammer") and maker.slots == full)
 	for item in Inventory.RECIPES:
 		_check(item + " can be made from known items", Inventory.ITEMS.has(item) and Inventory.RECIPES[item].keys().all(func(part): return Inventory.ITEMS.has(part)))
+
+	var dressed := Inventory.new()
+	dressed.add("deer hoodie", 2)
+	dressed.add("flax")
+	dressed.wear(2)
+	_check("flax can not be worn, and clothes do not stack", dressed.worn == "" and dressed.slots[2] == ["flax", 1])
+	dressed.wear(0)
+	_check("putting on takes it out of the bag", dressed.worn == "deer hoodie" and dressed.slots[0] == null and dressed.count("deer hoodie") == 1)
+	dressed.wear(1)
+	_check("putting on another one swaps them", dressed.worn == "deer hoodie" and dressed.slots[1] == ["deer hoodie", 1])
+	var kept := Inventory.new()
+	kept.load_data(JSON.parse_string(JSON.stringify(dressed.to_data())))
+	_check("what she wears is saved", kept.worn == "deer hoodie")
+	kept.load_data(JSON.parse_string('{"worn":"flax"}'))
+	_check("but only clothes load", kept.worn == "")
 
 	var copy := Inventory.new()
 	copy.load_data(JSON.parse_string(JSON.stringify(bag.to_data())))
@@ -115,6 +135,41 @@ func _test_game() -> void:
 	# With the mouse.
 	var slots: Array = current_scene.inventory.slots
 	slots.fill(null)
+	slots[0] = ["deer hoodie", 1]
+	slots[1] = ["flint", 1]
+	view._refresh()
+	var shirt: TextureRect = view.get_node("%Shirt")
+	var clothes: Sprite2D = current_scene.player.clothes
+	await _drag(view.hotbar.get_child(1), shirt)
+	_check("flint does not go into the clothes slot", current_scene.inventory.worn == "" and slots[1] == ["flint", 1] and clothes.texture == null)
+	await _drag(view.hotbar.get_child(0), shirt)
+	_check("the hoodie is put on, and shows on her", slots[0] == null and shirt.texture != null and view.get_node("%Worn").visible and clothes.texture == Inventory.CLOTHES["deer hoodie"])
+	# The lighter has one too.
+	var kept: Array = slots.duplicate(true)
+	var lighter: TextureRect = view.get_node("%Lighter")
+	slots[0] = ["stone", 1]
+	slots[2] = ["flint and pyrite", 1]
+	await _drag(view.hotbar.get_child(0), lighter)
+	await _drag(view.hotbar.get_child(2), shirt)
+	_check("only a lighter fits in its slot, and not in the one for clothes", slots[0] == ["stone", 1] and slots[2] == ["flint and pyrite", 1] and lighter.texture == null)
+	await _drag(view.hotbar.get_child(2), lighter)
+	_check("there it takes no room", slots[2] == null and lighter.texture != null and current_scene.inventory.count("flint and pyrite") == 0 and current_scene.inventory.has("flint and pyrite"))
+	var copy := Inventory.new()
+	copy.load_data(JSON.parse_string(JSON.stringify(current_scene.inventory.to_data())))
+	_check("it is saved", copy.lighter == "flint and pyrite" and copy.worn == "deer hoodie")
+	copy.load_data({"lighter": "stone"})
+	_check("but nothing else in a world file fits", copy.lighter == "")
+	await _drag(lighter, view.hotbar.get_child(2))
+	_check("and can be taken out", slots[2] == ["flint and pyrite", 1] and lighter.texture == null)
+	for i in slots.size():
+		slots[i] = kept[i]
+	await _drag(shirt, view.hotbar.get_child(1))
+	_check("it does not change places with flint", current_scene.inventory.worn == "deer hoodie" and slots[1] == ["flint", 1])
+	await _drag(shirt, view.grid.get_child(20))
+	_check("nor goes onto a locked slot", current_scene.inventory.worn == "deer hoodie")
+	await _drag(shirt, view.grid.get_child(2))
+	_check("it is taken off again", current_scene.inventory.worn == "" and slots[10] == ["deer hoodie", 1] and clothes.texture == null and not view.get_node("%Worn").visible)
+	current_scene.inventory.wear(10)
 	slots[0] = ["flint", 3]
 	view._refresh()
 	await _drag(view.hotbar.get_child(0), view.grid.get_child(2))
@@ -172,6 +227,7 @@ func _test_game() -> void:
 	for tree in trees:  # the rest is about plants and stones
 		world.picked.erase(world.tile_of(tree))
 		world.stumps.erase(world.tile_of(tree))
+	_check("she still wears the hoodie", current_scene.player.clothes.texture == Inventory.CLOTHES["deer hoodie"])
 	_check("kept after leaving the world", current_scene.inventory.level == 1 and current_scene.inventory.slots.size() == 16)
 	_check("what was broken stays gone", world.shown[item.chunk].get_node("Objects").get_cell_source_id(item.cell) == -1 and world.picked.size() == 1)
 

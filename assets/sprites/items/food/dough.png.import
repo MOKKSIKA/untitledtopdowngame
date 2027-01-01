@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dnxukpm8lg77y"
-path="res://.godot/imported/clay_icon.png-6847fd8edea4c9e6b2ea911ce4e0dccc.ctex"
+uid="uid://cmlpmxcty2vnk"
+path="res://.godot/imported/dough.png-3bba48d0580fe11a7988a6bfbd817819.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/items/minerals/clay_icon.png"
-dest_files=["res://.godot/imported/clay_icon.png-6847fd8edea4c9e6b2ea911ce4e0dccc.ctex"]
+source_file="res://assets/sprites/items/food/dough.png"
+dest_files=["res://.godot/imported/dough.png-3bba48d0580fe11a7988a6bfbd817819.ctex"]
 
 [params]
 

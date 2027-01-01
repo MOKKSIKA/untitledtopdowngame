@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1"]
 [ext_resource type="Script" path="res://main.gd" id="main_script"]
@@ -26,6 +26,8 @@
 [ext_resource type="Theme" path="res://menu/menu_theme.tres" id="theme"]
 [ext_resource type="AudioStream" path="res://assets/audio/sound effects/dooropening.mp3" id="door"]
 
+[ext_resource type="Script" path="res://world/day.gd" id="day"]
+
 [sub_resource type="RectangleShape2D" id="wall0"]
 
 [sub_resource type="RectangleShape2D" id="wall1"]
@@ -44,6 +46,9 @@ script = ExtResource("main_script")
 y_sort_enabled = true
 script = ExtResource("world")
 target = NodePath("../Player")
+
+[node name="Day" type="CanvasModulate" parent="."]
+script = ExtResource("day")
 
 [node name="Room" type="Node2D" parent="."]
 visible = false

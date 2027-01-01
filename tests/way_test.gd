@@ -60,11 +60,20 @@ func _initialize() -> void:
 		main.crates.place(main.crates.snap(_middle(here + Vector2i(0, y))), "fence")
 	var ox = _new("ox", Vector2i(-3, 0))
 	ox.leashed = true
-	ox.rock = main.crates.place(main.crates.snap(_middle(here + Vector2i(-5, 0))), "boulder 1")
+	ox.rock = main.crates.place(main.crates.snap(_middle(here + Vector2i(-5, 0)), "boulder 1"), "boulder 1")
 	main.crates.set_pulled(ox.rock, true)
 	main.player.position = _middle(here + Vector2i(4, 0))
 	await _until(func(): return ox.rock.position.x > _middle(here + Vector2i(1, 0)).x, 14.0)
 	_check("an ox pulls its rock around a wall", ox.leashed and ox.rock.position.x > _middle(here + Vector2i(1, 0)).x)
+	var rock = ox.rock
+	rock.position += Vector2(5, 3)
+	var left: Vector2 = rock.position
+	main.ropes.untie(ox)
+	_check("let go, it goes onto the closest tiles", rock.position == main.crates.snap(rock.position - Vector2(0, 8), rock.item) and rock.position.distance_to(left) < 16 and main.crates._tiles(rock.position, rock.item).all(func(tile): return not main.terrain.is_free(tile)))
+	var second = main.crates.place(rock.position + Vector2(7, 2), "boulder 2")
+	main.crates.set_pulled(second, true)
+	var place: Vector2 = main.crates.closest_free(second.position, second.item)
+	_check("but not onto something else", not main.crates.area(place, second.item).grow(-1).intersects(main.crates.area(rock.position, rock.item)) and place.distance_to(second.position) < 48)
 	_clear()
 
 	# Water: a cow follows her in, and comes back when she lets it go.

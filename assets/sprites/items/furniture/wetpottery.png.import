@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://q7iv0lk5j07t"
-path="res://.godot/imported/flaxpaperitem.png-25e984fd3fa2aecb44a269490154f275.ctex"
+uid="uid://ls2xjcutefo7"
+path="res://.godot/imported/wetpottery.png-6900b96559af7e0d9f683975c282b08a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/items/materials/flaxpaperitem.png"
-dest_files=["res://.godot/imported/flaxpaperitem.png-25e984fd3fa2aecb44a269490154f275.ctex"]
+source_file="res://assets/sprites/items/furniture/wetpottery.png"
+dest_files=["res://.godot/imported/wetpottery.png-6900b96559af7e0d9f683975c282b08a.ctex"]
 
 [params]
 

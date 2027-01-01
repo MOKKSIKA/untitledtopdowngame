@@ -21,6 +21,7 @@ const STUMPS := {  # source of a tree -> its stump: source, atlas x, atlas y
 	2: Vector3i(2, 0, 5),
 	3: Vector3i(3, 1, 8),
 	4: Vector3i(4, 0, 3),
+	28: Vector3i(2, 0, 5),  # a young pine
 	5: Vector3i(21, 0, 0),  # not drawn, this is the foot of a willow's trunk
 }
 const CRAFTING_STUMP := Vector3i(22, 0, 0)
@@ -102,19 +103,27 @@ func shake_near(feet: Vector2, delta: float) -> void:
 					shake(cell, -1.0 if step.x < 0.0 else 1.0)
 
 
-## The frontmost cell drawn at a point, out of those with their roots within reach of the feet, or null.
+## Out of things drawn over each other she uses the frontmost one. But what she stands behind is not in her way:
+## it only counts when nothing is further back. y and best are where they stand, best is INF for none.
+static func is_picked(y: float, best: float, feet: float) -> bool:
+	return y < best if y > feet else best > feet or y >= best
+
+
+## The cell drawn at a point, out of those with their roots within reach of the feet, or null. See is_picked.
 func cell_at(point: Vector2, feet: Vector2, reach: float) -> Variant:
 	var found = null
+	var best := INF
 	var middle := local_to_map(feet)
 	var range_in_cells := ceili(reach / TILE)
 	for y in range(middle.y - range_in_cells, middle.y + range_in_cells + 1):
 		for x in range(middle.x - range_in_cells, middle.x + range_in_cells + 1):
 			var cell := Vector2i(x, y)
-			if get_cell_source_id(cell) >= 0 and feet.distance_to(roots(cell)) < reach:
+			if get_cell_source_id(cell) >= 0 and feet.distance_to(roots(cell)) < reach and is_picked(roots(cell).y, best, feet.y):
 				# Two pixels of slack, so gaps between leaves do not matter.
 				for offset in [Vector2.ZERO, Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2)]:
 					if _is_drawn_at(cell, point + offset):
-						found = cell  # rows further down come later and are in front
+						found = cell
+						best = roots(cell).y
 						break
 	return found
 
@@ -235,7 +244,7 @@ func shake(cell: Vector2i, side: float) -> void:
 	var shake_material := ShaderMaterial.new()
 	shake_material.shader = SHAKE
 	shake_material.set_shader_parameter("middle", drawn.position.y + drawn.size.y / 2.0)
-	var soft := get_cell_source_id(cell) == CROP or get_cell_source_id(cell) <= LAST_PLANT and type_of(cell) != "stump"
+	var soft := get_cell_source_id(cell) == CROP or (get_cell_source_id(cell) <= LAST_PLANT or STUMPS.has(get_cell_source_id(cell))) and type_of(cell) != "stump"
 	var bend := SHAKE_BEND if soft else ROCK_BEND
 	shaking[cell] = {material = shake_material, time = 0.0, bend = side * bend}
 	notify_runtime_tile_data_update()

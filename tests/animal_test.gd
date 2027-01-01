@@ -276,7 +276,7 @@ func _initialize() -> void:
 	angry.pause = 100.0
 	angry.hit(1)
 	_check("hitting one makes it angry", angry.state == angry.ATTACK)
-	var fire = main.crates.place(main.crates.snap(_middle(here + Vector2i(2, 2))), "campfire")
+	var fire = main.crates.place(main.crates.snap(_middle(here + Vector2i(2, 2)), "campfire"), "campfire")
 	fire.inventory.add("wood", 5)
 	fire.since = main.terrain.clock
 	await _seconds(0.5)

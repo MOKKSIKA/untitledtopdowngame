@@ -53,6 +53,16 @@ const PINE := [Vector3i(2, 5, 2), Vector3i(2, 7, 0), Vector3i(2, 9, 0), Vector3i
 const REDWOOD := [Vector3i(3, 3, 6), Vector3i(3, 7, 2), Vector3i(3, 11, 0)]
 const SPRUCE := [Vector3i(4, 7, 1), Vector3i(4, 9, 1), Vector3i(4, 12, 0)]
 const WILLOW := [Vector3i(5, 2, 3), Vector3i(5, 4, 2), Vector3i(5, 7, 0)]
+# Every tree from its seed to fully grown, as drawn in its picture from left to right.
+const GROWTH := {
+	"birch": [Vector3i(0, 1, 6), Vector3i(0, 2, 6), Vector3i(0, 3, 5)] + BIRCH,
+	"oak": [Vector3i(1, 1, 5), Vector3i(1, 2, 5), Vector3i(1, 3, 4), Vector3i(1, 4, 4)] + OAK,
+	"autumn oak": [Vector3i(1, 1, 11), Vector3i(1, 2, 11), Vector3i(1, 3, 10), Vector3i(1, 4, 10)] + AUTUMN_OAK,
+	"pine": [Vector3i(2, 1, 5), Vector3i(2, 2, 5), Vector3i(28, 2, 3)] + PINE,
+	"redwood": [Vector3i(3, 0, 9)] + REDWOOD,
+	"spruce": [Vector3i(4, 1, 3), Vector3i(4, 2, 3), Vector3i(4, 3, 2), Vector3i(4, 5, 2)] + SPRUCE,
+	"willow": [Vector3i(5, 0, 4), Vector3i(5, 1, 4)] + WILLOW,
+}
 const BLUEBERRY := [Vector3i(6, 0, 0), Vector3i(6, 1, 0), Vector3i(6, 2, 0)]
 const RASPBERRY := [Vector3i(7, 0, 0), Vector3i(7, 1, 0), Vector3i(7, 2, 0)]
 const FLAX := [Vector3i(8, 0, 0), Vector3i(8, 1, 0), Vector3i(8, 2, 0)]
@@ -66,6 +76,7 @@ const CASSITERITE := [Vector3i(15, 0, 0), Vector3i(15, 2, 0)]
 const MALACHITE := [Vector3i(16, 0, 0), Vector3i(16, 1, 0), Vector3i(16, 2, 0)]
 const OBSIDIAN := [Vector3i(17, 0, 0), Vector3i(17, 1, 0), Vector3i(17, 2, 0)]
 const PYRITE := [Vector3i(18, 0, 0), Vector3i(18, 2, 0)]
+const BIG := [11, 12, 13]  # sources of the three above. These take 2x2 tiles: their own, the one to the right and the two behind
 const QUARTZ := [Vector3i(19, 0, 0), Vector3i(19, 1, 0), Vector3i(19, 2, 0)]
 const SULFUR := [Vector3i(20, 0, 0), Vector3i(20, 1, 0), Vector3i(20, 2, 0)]
 const LOOSE_STONES := 10  # of 1024 grass tiles have flint or a stone, on top of the plants of the biome
@@ -485,8 +496,34 @@ func _raw_tile(x: int, y: int) -> Vector3i:
 	return Vector3i(ground, STONE + stone if _patches[(y + 97) % DETAIL_SIZE * DETAIL_SIZE + (x + 389) % DETAIL_SIZE] > _bare else NONE, biome)
 
 
-## Plant, tree, rock or ore standing on a tile, or x = -1 for nothing.
+## Plant, tree, rock or ore standing on a tile, or x = -1 for nothing. Nothing else stands on the tiles of a big rock.
 func get_object(x: int, y: int, tile: Vector3i) -> Vector3i:
+	var object := _raw_object(x, y, tile)
+	if object.x < 0:
+		return object
+	if object.x in BIG:
+		return object if _has_space(x, y) else Vector3i(-1, 0, 0)
+	for from in [Vector2i(x - 1, y), Vector2i(x, y + 1), Vector2i(x - 1, y + 1)]:
+		if _raw_at(from.x, from.y).x in BIG and _has_space(from.x, from.y):
+			return Vector3i(-1, 0, 0)
+	return object
+
+
+# A big rock needs land below all of it. Trees stay, and so does the one of two rocks that comes first.
+func _has_space(x: int, y: int) -> bool:
+	for part in [Vector2i(x + 1, y), Vector2i(x, y - 1), Vector2i(x + 1, y - 1)]:
+		if get_tile(posmod(part.x, SIZE), posmod(part.y, SIZE)).z < 0 or _raw_at(part.x, part.y).x in range(0, 6):
+			return false
+	return not [Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)].any(func(offset): return _raw_at(x + offset.x, y + offset.y).x in BIG)
+
+
+func _raw_at(x: int, y: int) -> Vector3i:
+	x = posmod(x, SIZE)
+	y = posmod(y, SIZE)
+	return _raw_object(x, y, get_tile(x, y))
+
+
+func _raw_object(x: int, y: int, tile: Vector3i) -> Vector3i:
 	if tile.z < 0:
 		return Vector3i(-1, 0, 0)
 	var roll := hash(Vector3i(x, y, world_seed))

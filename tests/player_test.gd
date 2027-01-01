@@ -34,6 +34,7 @@ func _initialize() -> void:
 		steps.erase(old_step)
 		steps.erase(0)
 		var ok: bool = sprite.frame_coords == Vector2i(0, case[1]) and sprite.flip_h == case[2] \
+				and player.clothes.frame == sprite.frame and player.clothes.flip_h == sprite.flip_h \
 				and frames.size() == 4 and steps.size() == 2 and is_equal_approx(speed, player.speed) \
 				and moved.length() > 30.0 and player.velocity == Vector2.ZERO
 		failed += int(not ok)

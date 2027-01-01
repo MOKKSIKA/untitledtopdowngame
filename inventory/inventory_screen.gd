@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Shows the inventory (E), the hotbar and short messages. The first slots of the inventory are the hotbar, the grid has the rest.
+## Shows the inventory (E), the hotbar, what is in the container at the mouse, and short messages. The first slots of the inventory are the hotbar, the grid has the rest.
 
 signal thrown(item: String, amount: int)
 
@@ -25,11 +25,14 @@ const BAR_CAP := 6
 const BAR_MIDDLE := 7  # row
 const BAR_EDGE := 3  # frame around the color
 const BAR_LENGTH := 70  # pixels of the picture
+const TO_YELLOW := 0.05  # from the hue of the hunger bar
 const LOCK_DELAY := 0.07  # seconds from one lock to the next, when several open
 # Pixels in Bag, the crate goes over the grid.
 const GRID_PLACE := Vector2(388, 184)
 const GRID_PLACE_CRATE := Vector2(194, 244)
 const HELP_GAP := 12.0
+const CONTENTS_TOP := 40.0  # pixels above its text, its upper edge is outside of the screen
+const PLACES := [["worn"], ["lighter"], ["lantern"]]  # what is dragged out of the slots for those, see wear in inventory.gd
 
 @export var slot_style: StyleBoxTexture
 @export var selected_shine: ShaderMaterial
@@ -53,8 +56,10 @@ var tabs := ButtonGroup.new()
 @onready var hotbar: HBoxContainer = $Hotbar
 @onready var hunger_bar: TextureProgressBar = $Hunger  # mana and energy are only pictures so far, always full
 @onready var health_bar: TextureProgressBar = $Health
+@onready var saturation_bar: TextureProgressBar = $Saturation  # lies over the hunger
 @onready var map_page: Control = %Map
 @onready var bench_page: PanelContainer = %Bench
+@onready var contents: PanelContainer = %Contents
 
 
 func setup(value: Inventory) -> void:
@@ -64,6 +69,7 @@ func setup(value: Inventory) -> void:
 	var bars := [hunger_bar, health_bar, $Mana, $Energy]
 	for i in bars.size():
 		_draw_bar(bars[i], i)
+	_draw_saturation_bar()
 	for i in HOTBAR:
 		_add_slot(hotbar, i)
 	for i in range(HOTBAR, Inventory.SLOTS[-1]):
@@ -75,10 +81,16 @@ func setup(value: Inventory) -> void:
 	%Crate.add_theme_stylebox_override("panel", back)
 	bench_page.add_theme_stylebox_override("panel", back)
 	%Page.add_theme_stylebox_override("panel", back)
+	var tab: StyleBoxTexture = back.duplicate()
+	tab.content_margin_top = CONTENTS_TOP
+	contents.add_theme_stylebox_override("panel", tab)
 	for x in TABS:
 		_add_tab(x)
 	%Tabs.get_child(0).button_pressed = true
 	%Backpack.set_drag_forwarding(Callable(), _can_wear, _wear)
+	%Shirt.set_drag_forwarding(_drag_worn.bind("worn"), _can_dress.bind("worn"), _dress.bind("worn"))
+	%Lighter.set_drag_forwarding(_drag_worn.bind("lighter"), _can_dress.bind("lighter"), _dress.bind("lighter"))
+	%Lantern.set_drag_forwarding(_drag_worn.bind("lantern"), _can_dress.bind("lantern"), _dress.bind("lantern"))
 	_refresh()
 
 
@@ -100,6 +112,17 @@ func _draw_bar(bar: TextureProgressBar, row: int) -> void:
 	bar.texture_under = ImageTexture.create_from_image(_long_bar(Vector2i(BAR.x, row * BAR.y)))
 	bar.texture_progress = ImageTexture.create_from_image(_long_bar(Vector2i(0, row * BAR.y)).get_region(color))
 	bar.texture_progress_offset = color.position
+
+
+# The color of the hunger bar again, but yellow.
+func _draw_saturation_bar() -> void:
+	var color := hunger_bar.texture_progress.get_image()
+	for y in color.get_height():
+		for x in color.get_width():
+			var pixel := color.get_pixel(x, y)
+			color.set_pixel(x, y, Color.from_hsv(pixel.h + TO_YELLOW, pixel.s * 0.8, minf(pixel.v * 1.1, 1.0), pixel.a))
+	saturation_bar.texture_progress = ImageTexture.create_from_image(color)
+	saturation_bar.texture_progress_offset = hunger_bar.texture_progress_offset
 
 
 func _long_bar(corner: Vector2i) -> Image:
@@ -153,6 +176,23 @@ func close() -> void:
 	_refresh()
 
 
+## Shows what is in a container at the top of the screen, or nothing for null and for what holds nothing.
+func show_contents(of: Node2D) -> void:
+	contents.visible = of != null and of.is_container()
+	if not contents.visible:
+		return
+	var items: GridContainer = contents.get_node("Lines/Items")
+	while items.get_child_count() < of.inventory.slots.size():
+		var box := _new_slot()
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		items.add_child(box)
+	for i in items.get_child_count():
+		_fill(items.get_child(i), of.inventory, i)
+		items.get_child(i).visible = of.inventory.slots[i] != null
+	items.visible = of.inventory.slots.any(func(slot): return slot != null)
+	contents.get_node("Lines/Title").text = of.item.capitalize() + ("" if items.visible else ":  " + of.amount())
+
+
 ## Shows a message at the bottom of the screen for a moment.
 func say(text: String) -> void:
 	hint.text = text
@@ -182,6 +222,10 @@ func _select(slot: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.physical_keycode >= KEY_1 and event.physical_keycode < KEY_1 + HOTBAR:
 		_select(event.physical_keycode - KEY_1)
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_L:
+		var problem := inventory.switch_lantern()
+		if problem:
+			say(problem)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_select(selected - 1)
@@ -237,6 +281,16 @@ func _refresh() -> void:
 	var cost := inventory.upgrade_cost()
 	%Upgrades.visible = not crate and not page and not cost.is_empty()
 	%Backpack.texture = Inventory.ITEMS["sack"] if inventory.level else null
+	%Shirt.texture = Inventory.ITEMS[inventory.worn] if inventory.worn else null
+	%Shirt.tooltip_text = inventory.worn.capitalize() if inventory.worn else "Clothes"
+	%Lighter.texture = Inventory.ITEMS[inventory.lighter] if inventory.lighter else null
+	%Lighter.tooltip_text = inventory.lighter.capitalize() if inventory.lighter else "Lighter"
+	%Lantern.texture = inventory.lantern_picture()
+	%OnHip.texture = inventory.lantern_picture()
+	%Lantern.tooltip_text = inventory.lantern.capitalize() + ", L to light it or put it out" if inventory.lantern else "Lantern"
+	%Worn.visible = inventory.worn != ""
+	if inventory.worn:
+		%Worn.texture.atlas = Inventory.CLOTHES[inventory.worn]
 	upgrade_button.visible = inventory.level > 0  # before that it takes a sack
 	upgrade_button.disabled = not inventory.can_upgrade()
 	if inventory.level == 0:
@@ -280,19 +334,28 @@ func _drag_from(_at: Vector2, boxes: Container, index: int) -> Variant:
 
 ## Shows the stack at the mouse, and returns it as what is being dragged.
 func drag(from: Inventory, index: int) -> Array:
-	var preview := TextureRect.new()
-	preview.texture = Inventory.ITEMS[from.slots[index][0]]
-	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	preview.size = SLOT_SIZE * 0.7
-	screen.set_drag_preview(preview)
+	_show_dragged(from.slots[index][0])
 	return [from, index]
 
 
+func _show_dragged(item: String) -> void:
+	var preview := TextureRect.new()
+	preview.texture = Inventory.ITEMS[item]
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.size = SLOT_SIZE * 0.7
+	screen.set_drag_preview(preview)
+
+
 func _can_drop(_at: Vector2, data: Variant, boxes: Container, index: int) -> bool:
+	if data in PLACES:
+		return _shown_in(boxes) == inventory and index < inventory.slots.size() and inventory.can_wear(index, data[0])
 	return index < _shown_in(boxes).slots.size() and data is Array and data.size() == 2 and data[0] in [inventory, crate]
 
 
 func _drop_on(_at: Vector2, data: Variant, boxes: Container, index: int) -> void:
+	if data in PLACES:
+		inventory.wear(index, data[0])
+		return
 	if bench and data[0] == crate:
 		bench.take(data[1], data[0].slots[data[1]][1])  # changing places would put anything into it
 		return
@@ -306,6 +369,21 @@ func _can_wear(_at: Vector2, data: Variant) -> bool:
 # It stays there, what is in the new slots would have nowhere to go.
 func _wear(_at: Vector2, _data: Variant) -> void:
 	_on_upgrade()
+
+
+func _drag_worn(_at: Vector2, place: String) -> Variant:
+	if not inventory.get(place):
+		return null
+	_show_dragged(inventory.get(place))
+	return [place]
+
+
+func _can_dress(_at: Vector2, data: Variant, place: String) -> bool:
+	return data is Array and data.size() == 2 and data[0] == inventory and inventory.slots[data[1]] != null and inventory.can_wear(data[1], place)
+
+
+func _dress(_at: Vector2, data: Variant, place: String) -> void:
+	inventory.wear(data[1], place)
 
 
 ## A progress bar from 0 to 1.

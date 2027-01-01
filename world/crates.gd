@@ -6,6 +6,7 @@ const Bench := preload("res://world/bench.gd")
 const Fence := preload("res://world/fence.gd")
 const Inventory := preload("res://inventory/inventory.gd")
 const REACH := 40.0  # pixels from her feet
+const FREE_REACH := 5  # tiles around a rock that is let go
 const PLACE_REACH := 96.0  # the same for putting one down
 
 var opened: Crate
@@ -14,23 +15,24 @@ var moving: Crate  # that she is moving with the blueprint, it is not in its own
 @onready var main := get_parent()
 
 
-## The foot of the crate that would stand under a point, on the tiles of the world or of the room she is in.
-func snap(point: Vector2) -> Vector2:
+## The foot of what would stand under a point, on the tiles of the world or of the room she is in. The middle of something 2 tiles wide is between them.
+func snap(point: Vector2, item := "crate") -> Vector2:
 	var corner: Vector2 = main.room.floor_corner() if main.room.is_inside() else Vector2.ZERO
-	return ((point - corner) / Crate.SIZE).floor() * Crate.SIZE + corner + Vector2(Crate.SIZE / 2.0, Crate.SIZE)
+	var middle := Vector2(Crate.KINDS[item].tiles.x % 2 * Crate.SIZE / 2.0, Crate.SIZE)
+	return ((point - corner - Vector2(middle.x, 0)) / Crate.SIZE + Vector2(0.501, 0)).floor() * Crate.SIZE + corner + middle  # a bit over half, so the middle of a tile always goes the same way
 
 
 func can_place(foot: Vector2, item := "crate") -> bool:
 	var player: Vector2 = main.player.position
-	var rect := _ground(foot, item)
+	var rect := area(foot, item)
 	var solid: Rect2 = Crate.KINDS[item].solid
 	if is_too_far(foot, item) or Rect2(foot + solid.position, solid.size).grow(1).intersects(Rect2(player - Vector2(6, 6), Vector2(12, 6))):
 		return false
-	if get_children().any(func(crate): return crate != moving and crate.home == main.room.home and _ground(crate.position, crate.item).grow(-1).intersects(rect)):
+	if get_children().any(func(crate): return crate != moving and crate.home == main.room.home and area(crate.position, crate.item).grow(-1).intersects(rect)):
 		return false
-	if not main.room.is_inside() and main.animals.get_children().any(func(animal): return area(foot, item).has_point(animal.place)):
+	if not main.room.is_inside() and main.animals.get_children().any(func(animal): return rect.has_point(animal.place)):
 		return false
-	return main.room.has_space(rect) if main.room.is_inside() else _tiles(foot, item).all(main.terrain.is_free.bind(false))  # the others are checked above, two can share a tile
+	return main.room.has_space(rect) if main.room.is_inside() else _tiles(foot, item).all(main.terrain.is_free.bind(false))  # the others are checked above
 
 
 func is_someone_in(rect: Rect2) -> bool:
@@ -39,8 +41,8 @@ func is_someone_in(rect: Rect2) -> bool:
 
 ## The tiles that have to be free for it.
 func area(foot: Vector2, item: String) -> Rect2:
-	var tiles := 1 + 2 * ceili((_ground(foot, item).size.x - 2 - Crate.SIZE) / 2 / Crate.SIZE)
-	return Rect2(foot - Vector2(tiles * Crate.SIZE / 2.0, Crate.SIZE), Vector2(tiles, 1) * Crate.SIZE)
+	var size: Vector2 = Crate.KINDS[item].tiles * Crate.SIZE
+	return Rect2(foot - Vector2(size.x / 2, size.y), size)
 
 
 ## With everything in it.
@@ -60,7 +62,7 @@ func move_home(from: Vector2i, to: Vector2i, way: Vector2) -> void:
 
 
 func is_too_far(foot: Vector2, item: String) -> bool:
-	return _ground(foot, item).get_center().distance_to(main.player.position) > PLACE_REACH
+	return area(foot, item).get_center().distance_to(main.player.position) > PLACE_REACH
 
 
 func place(foot: Vector2, item := "crate") -> Crate:
@@ -69,9 +71,25 @@ func place(foot: Vector2, item := "crate") -> Crate:
 	return crate
 
 
-## Whether all the ground below is free, outdoors.
+## Whether a rock can be pulled there, outdoors. Only what is solid of it has to fit, so it does not get caught everywhere.
 func can_stand(foot: Vector2, item: String) -> bool:
-	return _tiles(foot, item).all(main.terrain.is_free)
+	var width: float = Crate.KINDS[item].solid.size.x - 2
+	var row := floori((foot.y - Crate.SIZE / 2.0) / Crate.SIZE)
+	return range(floori((foot.x - width / 2) / Crate.SIZE), floori((foot.x + width / 2) / Crate.SIZE) + 1).all(func(x): return main.terrain.is_free(Vector2i(x, row)))
+
+
+## The closest place on the tiles for a rock that is let go, or where it is if there is none near.
+func closest_free(foot: Vector2, item: String) -> Vector2:
+	var best := foot
+	var away := INF
+	for y in range(-FREE_REACH, FREE_REACH + 1):
+		for x in range(-FREE_REACH, FREE_REACH + 1):
+			var spot := snap(foot + Vector2(x, y - 0.5) * Crate.SIZE, item)
+			var solid := Rect2(spot + Crate.KINDS[item].solid.position, Crate.KINDS[item].solid.size).grow(1)
+			if spot.distance_to(foot) < away and not is_someone_in(solid) and _tiles(spot, item).all(main.terrain.is_free):
+				best = spot
+				away = spot.distance_to(foot)
+	return best
 
 
 ## While an animal pulls it, nobody bumps into a rock.
@@ -88,12 +106,35 @@ func mold_under(crucible: Bench) -> Bench:
 	return null
 
 
+## The bed she slept in last, or null.
+func last_bed() -> Crate:
+	var best: Bench = null
+	for crate: Crate in get_children():
+		if crate.item == Bench.BED and crate.since > (best.since if best else -1.0):
+			best = crate
+	return best
+
+
+## The closest place to something in the room where she can stand, or where she is if it is full.
+func beside(crate: Crate) -> Vector2:
+	var best: Vector2 = main.player.position
+	var away := INF
+	for y in range(-8, 3):
+		for x in range(-6, 7):
+			var spot := crate.position + Vector2(x, y) * Crate.SIZE / 2.0
+			var feet := Rect2(spot - Vector2(7, 7), Vector2(14, 8))
+			if spot.distance_to(crate.position) < away and main.room.has_space(feet) and not get_children().any(func(other): return other.home == main.room.home and Rect2(other.position + Crate.KINDS[other.item].solid.position, Crate.KINDS[other.item].solid.size).intersects(feet)):
+				best = spot
+				away = spot.distance_to(crate.position)
+	return best
+
+
 ## The crate drawn at a point, if she can reach it.
 func at(point: Vector2, reach := REACH) -> Crate:
 	var best: Crate = null
 	for crate: Crate in get_children():
 		if crate.home == main.room.home and crate.rect().has_point(point) and crate.position.distance_to(main.player.position) < reach:
-			if best == null or crate.position.y > best.position.y:
+			if main.terrain.Objects.is_picked(crate.position.y, best.position.y if best else INF, main.player.position.y):
 				best = crate
 	return best
 
@@ -106,7 +147,10 @@ func open(crate: Crate) -> void:
 ## Gives back the crate and everything in it.
 func break_open(crate: Crate) -> void:
 	var resource: Array = main.breaker.RESOURCES[crate.item]
-	main.drops.spill(crate.inventory.slots + [[resource[1], resource[2]]], crate.position)
+	var item: String = resource[1]
+	if crate.item == "jug":
+		item = crate.as_item()
+	main.drops.spill(crate.inventory.slots + [[item, resource[2]]], crate.position)
 	remove(crate)
 
 
@@ -127,12 +171,13 @@ func to_data() -> Array:
 		if crate is Fence:
 			return entry + [crate.item, crate.state]
 		if crate is Bench:
-			entry += [crate.item, crate.since, crate.cooking]
+			entry += [crate.item, crate.since, crate.water if crate.item == "jug" else crate.cooking]
 			return entry + [main.crafting_screen.jobs[crate]] if main.crafting_screen.jobs.has(crate) else entry
 		return entry)
 
 
-func load_data(data: Variant) -> void:
+## is_old: from when everything stood in the middle of a tile.
+func load_data(data: Variant, is_old := false) -> void:
 	if data is not Array:
 		return
 	for entry in data:
@@ -142,15 +187,24 @@ func load_data(data: Variant) -> void:
 				continue
 			var crate := _add(Vector2(entry[0], entry[1]), home if main.terrain.buildings.has(home) else main.room.OUTSIDE, entry[4] if entry.size() > 4 else "crate")
 			crate.inventory.load_data(entry[3])
+			if is_old and not crate.is_rock():
+				crate.position.x += to_line(crate.item)
 			if crate is Bench:
 				crate.since = minf(entry[5], main.terrain.clock + Bench.POUR_DELAY)
-				if entry.size() >= 7 and entry[6] is float:
+				if entry.size() >= 7 and entry[6] is float and crate.item == "jug":
+					crate.water = clampi(int(entry[6]), 0, Bench.JUGS["full jug"])
+				elif entry.size() >= 7 and entry[6] is float:
 					crate.cooking = minf(entry[6], main.terrain.clock)
 				if entry.size() == 8 and not Bench.PARTS.has(crate.item) and not crate.is_rock():
 					main.crafting_screen.load_job(crate, entry[7])
 			elif crate is Fence and crate.item == Fence.GATE:
 				crate.state = clampi(int(entry[5]), Fence.CLOSED, Fence.RIGHT)
 	arrange()
+
+
+## How far something from an old world file has to move to be between two tiles.
+func to_line(item: String) -> float:
+	return 0.0 if Crate.KINDS[item].tiles.x % 2 else Crate.SIZE / 2.0
 
 
 func _add(foot: Vector2, home: Vector2i, item: String) -> Crate:
@@ -171,8 +225,9 @@ func arrange() -> void:
 		if crate.is_fence():
 			fences[main.terrain.inside(crate.tile())] = crate
 		if crate.home == main.room.OUTSIDE and not crate.pulled and not crate.is_open():
-			for tile in _tiles(crate.position, crate.item):
-				main.terrain.occupied[main.terrain.inside(tile)] = true
+			var tiles := _tiles(crate.position, crate.item)
+			for tile in tiles:
+				main.terrain.occupied[main.terrain.inside(tile)] = tile.y == tiles[-1].y
 	for fence in fences.values():
 		fence.turn(fences)
 	for fence in fences.values():
@@ -201,13 +256,8 @@ func _update(crate: Crate) -> void:
 	crate.shadow.position = crate.position + crate.shadow_at
 
 
-# What it stands on: one tile deep and at least one wide.
-func _ground(foot: Vector2, item: String) -> Rect2:
-	var width := maxf(Crate.KINDS[item].solid.size.x, Crate.SIZE)
-	return Rect2(foot - Vector2(width / 2, Crate.SIZE), Vector2(width, Crate.SIZE))
-
-
+# The closest ones for a rock that was pulled somewhere. The front row is last.
 func _tiles(foot: Vector2, item: String) -> Array:
-	var rect := _ground(foot, item).grow(-1)
-	var y := floori(rect.get_center().y / main.terrain.TILE)
-	return range(floori(rect.position.x / main.terrain.TILE), floori(rect.end.x / main.terrain.TILE) + 1).map(func(x): return Vector2i(x, y))
+	var first := Vector2i((area(foot, item).position / main.terrain.TILE).round())
+	var count: Vector2i = Crate.KINDS[item].tiles
+	return range(count.x * count.y).map(func(i): return first + Vector2i(i % count.x, i / count.x))

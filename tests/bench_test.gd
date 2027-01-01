@@ -24,19 +24,47 @@ func _initialize() -> void:
 	main.crafting_screen.open(main.player.position)
 	_check("the stump has the basics", _same(_rows(), main.Inventory.STUMP_RECIPES))
 	main.crafting_screen.open(main.player.position, "crafting table")
-	_check("the table has everything but metal and cloth", _rows().size() == main.Inventory.RECIPES.size() - main.Inventory.ANVIL_RECIPES.size() - 1 and "cloth" not in _rows())
+	_check("the table has everything but metal, cloth, clothes, flour, pottery and dough", _rows().size() == main.Inventory.RECIPES.size() - main.Inventory.ANVIL_RECIPES.size() - main.Inventory.LOOM_ONLY.size() - main.Inventory.ONLY_AT.values().reduce(func(all, some): return all + some).size() and "cloth" not in _rows() and "flour" not in _rows())
 	main.crafting_screen.open(main.player.position, "loom")
 	_check("the loom has what is made of flax and wool", _same(_rows(), main.Inventory.LOOM_RECIPES))
+	main.crafting_screen.open(main.player.position, "mill")
+	_check("the mill only has flour", _rows() == ["flour"])
 	main.crafting_screen.open(main.player.position, "stone anvil")
+	await _frames(3)
+	var panel: Control = main.crafting_screen.get_node("Screen/Panel")
+	var rows: ScrollContainer = main.crafting_screen.get_node("%Scroll")
+	_check("its long list fits on the screen", Rect2(Vector2.ZERO, panel.get_viewport_rect().size).encloses(panel.get_global_rect()))
+	for i in 30:
+		await _wheel(rows.get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_DOWN)
+	_check("and the wheel scrolls to its end, keeping the slot", rows.get_global_rect().grow(1).encloses(main.crafting_screen.list.get_node("bronze lantern").get_global_rect()) and main.inventory_screen.selected == 0)
 	_check("the anvil has only that", main.crafting_screen.list.get_children().filter(func(row): return row.visible).map(func(row): return str(row.name)) == main.Inventory.ANVIL_RECIPES)
 	main.crafting_screen.hide()
 
-	# Crafting takes time.
+	# The mill.
 	var crafting = main.crafting_screen
-	var bench = main.crates.place(main.crates.snap(_middle(here + Vector2i(0, -2))), "loom")
+	var mill = main.crates.place(main.crates.snap(_middle(here + Vector2i(0, -2)), "mill"), "mill")
+	bag.add("rye", 3)
+	mill.use()
+	crafting.list.get_node("flour/Make").pressed.emit()
+	await _wait(2)
+	await _frames(1)
+	_check("the mill makes flour out of two rye", bag.count("flour") == 1 and bag.count("rye") == 1)
+	main.crates.break_open(mill)
+	_check("breaking the mill gives it back", main.drops.list.any(func(drop): return drop.item == "mill"))
+	for drop in main.drops.list.duplicate():
+		main.drops.remove(drop)
+	bag.slots.fill(null)
+	crafting.hide()
+
+	await _test_pottery()
+	bag = main.inventory
+	crafting = main.crafting_screen
+
+	# Crafting takes time.
+	var bench = main.crates.place(main.crates.snap(_middle(here + Vector2i(0, -2)), "loom"), "loom")
 	bench.use()
 	bag.add("flax", 3)
-	_check("rope needs no stone at the loom", not crafting.list.get_node("rope/Make").disabled)
+	_check("rope only needs flax at the loom", not crafting.list.get_node("rope/Make").disabled)
 	bag.slots.fill(null)
 	bag.add("wool", 5)
 	var make: Button = crafting.list.get_node("cloth/Make")
@@ -77,10 +105,12 @@ func _initialize() -> void:
 	main.terrain.stumps[stump_tile] = main.terrain.CRAFTING
 	main.terrain.picked[stump_tile] = INF
 	bag.add("flax", 3)
-	bag.add("stone", 1)
 	crafting.open(_middle(stump_tile), "stump", stump_tile)
+	_check("rope needs a stone at the stump", crafting.list.get_node("rope/Make").disabled)
+	bag.add("stone", 1)
+	_check("one is enough", not crafting.list.get_node("rope/Make").disabled)
 	crafting.list.get_node("rope/Make").pressed.emit()
-	_check("two benches work at once, the stump takes a stone", crafting.jobs.size() == 2 and bag.count("stone") == 0 and bag.count("flax") == 0)
+	_check("two benches work at once, and she keeps the stone", crafting.jobs.size() == 2 and bag.count("flax") == 0 and bag.count("stone") == 1)
 	crafting.hide()
 	await _wait(0.5)
 	await _play()
@@ -104,7 +134,7 @@ func _initialize() -> void:
 	await _aim(_middle(here + Vector2i(-2, -1)))
 	_check("nothing is shown before choosing", not main.builder.visible)
 	await _click(MOUSE_BUTTON_RIGHT)
-	_check("a right click shows what the primitive one can build", menu.visible and menu.strip.visible and menu.tabs.get_child_count() == 2 and menu.row.get_children().map(func(card): return str(card.name)) == main.builder.GROUPS["Workbenches"])
+	_check("a right click shows what the primitive one can build", menu.visible and menu.strip.visible and menu.tabs.get_child_count() == 3 and menu.row.get_children().map(func(card): return str(card.name)) == main.builder.GROUPS["Workbenches"])
 	await _click(MOUSE_BUTTON_RIGHT)
 	_check("another one closes it", not menu.visible)
 	await _click(MOUSE_BUTTON_RIGHT)
@@ -132,7 +162,7 @@ func _initialize() -> void:
 	_hold("blueprint", 1)
 	await _aim(_middle(here + Vector2i(-2, -1)))
 	await _click(MOUSE_BUTTON_RIGHT)
-	_check("the blue one first asks for a group", menu.visible and menu.tabs.get_child_count() == 5 and not menu.strip.visible)
+	_check("the blue one first asks for a group", menu.visible and menu.tabs.get_child_count() == 6 and not menu.strip.visible)
 	for group in main.builder.GROUPS:
 		menu._on_tab(group)
 		_check(group + " can be chosen", menu.strip.visible and menu.row.get_children().map(func(card): return str(card.name)) == main.builder.GROUPS[group])
@@ -142,9 +172,9 @@ func _initialize() -> void:
 		_check("house %d fits its name" % i, main.builder.house(main.builder.GROUPS[main.builder.BLUEPRINTS.blueprint[1 + i / 4]][i % 4]) == i)
 
 	for what in main.crates.Crate.KINDS:
-		var foot: Vector2 = main.crates.snap(_middle(here))
+		var foot: Vector2 = main.crates.snap(_middle(here), what)
 		var tiles: Array = main.crates._tiles(foot, what)
-		_check(what + " marks the tiles it needs", main.crates.area(foot, what) == Rect2(tiles[0] * 16, Vector2(tiles.size() * 16, 16)))
+		_check(what + " marks the tiles it needs", main.crates.area(foot, what) == Rect2(tiles[0] * 16, main.crates.Crate.KINDS[what].tiles * 16) and here in tiles)
 
 	# Not on top of an animal.
 	for animal in main.animals.get_children():
@@ -152,7 +182,8 @@ func _initialize() -> void:
 		animal.remove()
 	for part in main.animals.herds:
 		main.animals.herds[part] = []
-	var free: Vector2 = main.crates.snap(main.player.position + Vector2(0, -48))
+	_check("3 tiles wide became 2x2, and the mold 2x1", ["crafting table", "kiln", "jug", "boulder 1"].all(func(what): return main.crates._tiles(Vector2(32, 32), what).size() == 4) and main.crates._tiles(Vector2(32, 32), "mold") == [Vector2i(1, 1), Vector2i(2, 1)])
+	var free: Vector2 = main.crates.snap(main.player.position + Vector2(0, -48), "mold")
 	_check("room for a mold", main.crates.can_place(free, "mold"))
 	var pig = main.animals._add("pig", Vector2i(((free - Vector2(0, 8)) / 16).floor()), main.animals.herds.keys()[0], Vector3i(1, 2, 3))
 	_check("not where an animal stands", not main.crates.can_place(free, "mold"))
@@ -166,7 +197,7 @@ func _initialize() -> void:
 			var spot := here + Vector2i(x, y)
 			var part := Vector2i((Vector2(spot) / 32).floor())
 			main.terrain.shown[part].get_node("Objects").erase_cell(spot - part * 32)
-	for offset in [Vector2i(0, -3), Vector2i(0, -4), Vector2i(0, -2), Vector2i(2, -3), Vector2i(-2, -3)]:
+	for offset in [Vector2i(0, -3), Vector2i(0, -5), Vector2i(0, -1), Vector2i(2, -3), Vector2i(-2, -3)]:
 		await _put("crucible", offset)
 	_check("crucibles fit above, below and next to each other", main.crates.get_child_count() == 5)
 	main.crates.break_open(main.crates.get_child(3))
@@ -179,7 +210,7 @@ func _initialize() -> void:
 
 	# Placing, with the mouse.
 	await _put("crafting table", Vector2i(-2, -1))
-	_check("it takes the tiles it covers", range(-3, 0).all(func(x): return not main.terrain.is_free(here + Vector2i(x, -1))) and main.terrain.is_free(here + Vector2i(0, -1)))
+	_check("it takes the tiles it covers", [Vector2i(-2, -1), Vector2i(-1, -1), Vector2i(-2, -2), Vector2i(-1, -2)].all(func(spot): return not main.terrain.is_free(here + spot)) and [Vector2i(-3, -1), Vector2i(0, -1), Vector2i(-1, -3)].all(func(spot): return main.terrain.is_free(here + spot)))
 	await _put("campfire", Vector2i(-1, 1))
 	await _put("crucible", Vector2i(1, -1))
 	await _put("mold", Vector2i(1, 0))
@@ -225,7 +256,7 @@ func _initialize() -> void:
 	main.hunger.value = 30.0
 	_hold("cooked steak", 2)
 	main.hunger.eat()
-	_check("cooked steak fills a lot", main.hunger.value > 69 and bag.count("cooked steak") == 1)
+	_check("cooked steak fills a lot", main.hunger.value > 54 and bag.count("cooked steak") == 1)
 
 	# Crucible and mold.
 	var crucible = main.crates.get_child(2)
@@ -301,7 +332,7 @@ func _initialize() -> void:
 	_check("its bar fills", absf(page.bars.get_node("Burning/Bar").value - 0.5) < 0.1 and page.start.disabled)
 	_check("burning wood stays", page._drag(Vector2.ZERO, 0) == null)
 	screen.close()
-	var loom = main.crates.place(main.crates.snap(_middle(here + Vector2i(0, -2))), "loom")
+	var loom = main.crates.place(main.crates.snap(_middle(here + Vector2i(0, -2)), "loom"), "loom")
 	main.inventory.slots.fill(null)
 	main.inventory.add("wool", 2)
 	loom.use()
@@ -341,6 +372,137 @@ func _initialize() -> void:
 	DirAccess.remove_absolute(folder)
 	print("failed: ", failed)
 	quit(failed)
+
+
+# From clay to bread.
+func _test_pottery() -> void:
+	var bag = main.inventory
+	var crafting = main.crafting_screen
+	var table = main.crates.place(main.crates.snap(_middle(here + Vector2i(0, -2)), "pottery table"), "pottery table")
+	bag.add("clay", 6)
+	table.use()
+	_check("the pottery table has jugs and bricks", _rows() == ["unfired jug", "unfired brick"])
+	crafting.list.get_node("unfired jug/Make").pressed.emit()
+	await _wait(3)
+	await _frames(1)
+	_check("clay makes a jug", bag.count("unfired jug") == 1 and bag.count("clay") == 0)
+	bag.add("clay", 1)
+	crafting.list.get_node("unfired brick/Make").pressed.emit()
+	await _wait(3)
+	await _frames(1)
+	_check("and a brick", bag.count("unfired brick") == 1 and bag.count("clay") == 0)
+	crafting.hide()
+	main.crates.remove(table)
+
+	var wet = main.crates.place(main.crates.snap(_middle(here + Vector2i(0, -2)), "unfired jug"), "unfired jug")
+	_hold("water bucket", 1)
+	wet.use()
+	_check("an unfired jug holds no water", bag.count("water bucket") == 1 and not crafting.visible and main.inventory_screen.hint.text == wet.hint())
+	main.crates.remove(wet)
+
+	await _put("crucible", Vector2i(0, -2))
+	var crucible = main.crates.get_child(0)
+	await _use(0, "unfired brick", 7)
+	_check("five bricks fit into the crucible, and no ore with them", crucible.inventory.count("unfired brick") == 5 and bag.count("unfired brick") == 2 and crucible.room_for("malachite") == 0)
+	await _use(0, "charcoal", 2)
+	_check("one charcoal for all of them", bag.count("charcoal") == 1 and crucible.since >= 0)
+	await _use(0, "", 0)
+	_check("they stay in while they are fired", crucible.inventory.count("unfired brick") == 5)
+	await _wait(crucible.MELT_TIME)
+	_check("bricks are done without a mold", crucible.inventory.count("brick") == 5 and crucible.inventory.count("unfired brick") == 0 and crucible.since < 0)
+	_check("ore has to wait until they are out", crucible.room_for("malachite") == 0)
+	await _use(0, "", 0)
+	_check("bricks can be taken", bag.count("brick") == 5 and crucible.room_for("malachite") == 5)
+	await _use(0, "malachite", 1)
+	_check("no bricks with ore", crucible.room_for("unfired brick") == 0)
+	main.crates.remove(crucible)
+
+	await _put("kiln", Vector2i(0, -2))
+	var kiln = main.crates.get_child(0)
+	await _use(0, "charcoal", 1)
+	_check("an empty kiln takes no charcoal", kiln.since < 0 and bag.count("charcoal") == 1)
+	await _use(0, "unfired jug", 7)
+	_check("five jugs fit in", kiln.inventory.count("unfired jug") == 5 and bag.count("unfired jug") == 2 and kiln.picture.frame == 0)
+	await _use(0, "charcoal", 2)
+	_check("one charcoal fires them, behind a closed door", bag.count("charcoal") == 1 and kiln.since >= 0 and kiln.picture.frame == 1)
+	await _use(0, "", 0)
+	_check("nothing comes out before that", bag.count("unfired jug") == 0 and kiln.inventory.count("unfired jug") == 5)
+	await _wait(kiln.FIRE_TIME - 1)
+	_check("not fired yet", kiln.inventory.count("jug") == 0)
+	await _wait(1)
+	_check("fired", kiln.inventory.count("jug") == 5 and kiln.inventory.count("unfired jug") == 0 and kiln.since < 0 and kiln.picture.frame == 0)
+	await _use(0, "", 0)
+	_check("and can be taken", bag.count("jug") == 5)
+	main.crates.remove(kiln)
+
+	await _put("jug", Vector2i(0, -2))
+	var jug = main.crates.get_child(0)
+	for held in ["flour", "copper bucket", "copper watering can"]:
+		await _use(0, held, 1)
+		_check("an empty jug has no water for " + held, bag.count(held) == 1 and jug.water == 0 and jug.picture.frame == 0)
+	for amount in [3, 6, 9, 10]:  # the last bucket does not fit in whole
+		await _use(0, "water bucket", 1)
+		await _frames(1)
+		_check("%d water after another bucket" % amount, jug.water == amount and bag.count("copper bucket") == 1 and bag.count("water bucket") == 0)
+		_check("the picture of %d water" % amount, jug.picture.frame == (1 if amount == 3 else 2))
+	await _use(0, "water bucket", 1)
+	_check("a full jug takes no more", jug.water == 10 and bag.count("water bucket") == 1)
+	_check("its water is shown at the top", main.inventory_screen.contents.visible and main.inventory_screen.contents.get_node("Lines/Title").text == "Jug:  Water 10/10")
+	await _use(0, "copper bucket", 1)
+	_check("a bucket takes 3 out", jug.water == 7 and bag.slots[0] == ["water bucket", 1])
+	await _use(0, "copper watering can", 1)
+	_check("a watering can takes 1", jug.water == 6 and bag.slots[0] == ["full watering can", 1])
+	await _use(0, "flour", 2)
+	_check("so does dough, and it opens no screen", jug.water == 5 and bag.count("flour") == 1 and bag.count("dough") == 1 and not crafting.visible)
+	_hold("flour", 2)
+	for i in range(1, bag.slots.size()):
+		bag.slots[i] = ["stone", 1]
+	jug.use()
+	_check("no dough without room for it", jug.water == 5 and bag.count("flour") == 2 and bag.count("dough") == 0)
+	await _use(0, "copper bucket", 1)
+	await _use(0, "copper bucket", 1)
+	_check("2 are not enough for a bucket", jug.water == 2 and bag.slots[0] == ["copper bucket", 1])
+	jug.water = 7
+	main.crates.break_open(jug)
+	_check("broken it stays half full", main.drops.list.map(func(drop): return [drop.item, drop.amount]) == [["half-full jug", 1]])
+	main.drops.list.duplicate().map(main.drops.remove)
+	await _put("half-full jug", Vector2i(0, -2))
+	jug = main.crates.get_child(0)
+	_check("put down it still has water", jug.item == "jug" and jug.water == 5 and jug.picture.frame == 1)
+	await _play()
+	_clear()
+	bag = main.inventory
+	_check("the water is saved", main.crates.get_child(0).water == 5)
+	main.crates.remove(main.crates.get_child(0))
+	bag.slots.fill(null)
+	bag.add("jug", 2)
+	bag.add("full jug", 2)
+	_check("only empty jugs stack", bag.slots.filter(func(slot): return slot != null).size() == 3)
+
+	await _put("campfire", Vector2i(0, -2))
+	var fire = main.crates.get_child(0)
+	await _use(0, "dough", 2)
+	await _use(0, "steak", 1)
+	_check("only one kind of food at a time", fire.inventory.count("dough") == 2 and bag.count("steak") == 1 and fire.inventory.count("steak") == 0)
+	await _use(0, "wood", 2)
+	await _use(0, "flint and pyrite", 1)
+	await _wait(fire.COOK_TIME * 2 + 1)
+	_check("dough becomes bread", fire.inventory.count("rye bread") == 2 and fire.inventory.count("dough") == 0 and fire.meal.visible)
+	await _use(0, "", 0)
+	_check("bread can be taken", bag.count("rye bread") == 2)
+	await _use(0, "clay", 2)
+	_check("clay does not go on the campfire", bag.count("clay") == 2)
+	_hold("rye bread", 1)
+	main.hunger.value = 30.0
+	main.hunger.eat()
+	_check("bread fills more than steak", main.hunger.value > 69)
+	_hold("dough", 1)
+	main.hunger.eat()
+	_check("dough is not eaten", bag.count("dough") == 1)
+	main.crates.remove(fire)
+	main.drops.list.duplicate().map(main.drops.remove)
+	bag.slots.fill(null)
+	main.player.position = _middle(here)
 
 
 func _rows() -> Array:

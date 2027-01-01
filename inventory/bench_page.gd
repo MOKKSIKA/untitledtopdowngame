@@ -1,5 +1,5 @@
 extends PanelContainer
-## The open campfire, crucible or mold: what lies in it, how far it is, and a button to start it.
+## The open campfire, crucible, mold or kiln: what lies in it, how far it is, and a button to start it.
 ## It takes the place of a crate in the inventory screen, see inventory_screen.gd.
 
 const EMPTY := Color(1, 1, 1, 0.3)  # picture of what belongs in an empty slot
@@ -68,8 +68,8 @@ func _refresh() -> void:
 	status.text = bench.status()
 	var needs: Array = bench.start_needs()
 	start.visible = bench.item != "mold"
-	start.text = "Light" if bench.item == "campfire" else "Melt"
-	start.disabled = needs.is_empty() or screen.inventory.count(needs[0]) == 0
+	start.text = {"campfire": "Light", "kiln": "Fire"}.get(bench.item, "Fire" if bench.inventory.count(bench.UNFIRED_BRICK) else "Melt")
+	start.disabled = needs.is_empty() or not screen.inventory.has(needs[0])
 
 
 func _on_slot_input(event: InputEvent, part: int) -> void:

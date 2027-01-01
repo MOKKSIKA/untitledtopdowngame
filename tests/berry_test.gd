@@ -34,6 +34,7 @@ func _initialize() -> void:
 		main.inventory.slots.fill(null)
 		await _right_click()
 		_check("right click gives the berries and leaves the bush", main.inventory.count(berry) == 2 and _type(tile) == "bush")
+		main.hunger.saturation = 50.0  # or she eats one
 		await _right_click()
 		_check("an empty bush gives nothing", main.inventory.count(berry) == 2)
 

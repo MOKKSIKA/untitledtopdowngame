@@ -3,7 +3,7 @@ extends CanvasLayer
 
 const FULL := 100.0
 const LASTS := 1200.0  # seconds of play from full to empty
-const FOOD := {"blueberry": 10.0, "raspberry": 10.0, "rye": 15.0, "steak": 10.0, "milk bucket": 25.0, "cooked steak": 40.0}
+const FOOD := {"blueberry": 5.0, "raspberry": 5.0, "steak": 5.0, "milk bucket": 15.0, "cooked steak": 25.0, "rye bread": 40.0}
 const WARNINGS := {25.0: "Getting hungry. Right-click with food to eat", 10.0: "About to faint from hunger"}
 const AFTER_FAINTING := 50.0
 const HEALS := 300.0  # seconds from no health to full, while she is not hungry
@@ -13,12 +13,19 @@ const HURT_PAUSE := 0.6  # seconds nothing else can hurt her
 const HURT := Color(0.9, 0.1, 0.1, 0.35)
 const FADE_TIME := 1.5  # seconds, to black and back again
 const DARK_TIME := 0.8
+const ASLEEP := 0.5  # how hungry sleeping makes her, compared to being awake
+const LEFT_ASLEEP := 15.0  # hunger that is always left after it
 
-var fainting := false
+var fainting := false  # or asleep
 var value := FULL:
 	set(new):
 		value = clampf(new, 0.0, FULL)
 		main.inventory_screen.hunger_bar.value = value
+
+var saturation := 0.0:  # what she ate beyond full. It is used up first, and she cannot eat before it is gone
+	set(new):
+		saturation = clampf(new, 0.0, FULL)
+		main.inventory_screen.saturation_bar.value = saturation
 
 var health := FULL:
 	set(new):
@@ -38,7 +45,10 @@ func _process(delta: float) -> void:
 	if value > HUNGRY and health > 0.0:
 		health += FULL / HEALS * delta
 	var last := value
-	value -= FULL / LASTS * delta
+	var used := FULL / LASTS * delta
+	var spared := minf(saturation, used)
+	saturation -= spared
+	value -= used - spared
 	for level in WARNINGS:
 		if last > level and value <= level:
 			main.inventory_screen.say(WARNINGS[level])
@@ -79,9 +89,10 @@ func eat() -> void:
 	var item: String = main.inventory_screen.selected_item()
 	if not FOOD.has(item):
 		return
-	if value + FOOD[item] > FULL:
-		main.inventory_screen.say("Not hungry")
+	if saturation > 0.0:
+		main.inventory_screen.say("Too full to eat")
 		return
+	saturation = value + FOOD[item] - FULL
 	value += FOOD[item]
 	health += FOOD[item] * FOOD_HEALS
 	if item == "milk bucket":
@@ -92,7 +103,29 @@ func eat() -> void:
 	main.inventory_screen.say("Ate 1 " + item)
 
 
+## Until morning. The night makes her half as hungry as being awake, and never lets her faint.
+func sleep() -> void:
+	_go_dark(_sleep_through, "Good morning")
+
+
+func _sleep_through() -> void:
+	var clock: float = main.terrain.clock
+	var morning: float = main.day.next_morning(clock)
+	main.terrain.skip_to(morning)
+	if value > HUNGRY:
+		health += FULL / HEALS * (morning - clock)
+	var used := FULL / LASTS * (morning - clock) * ASLEEP
+	var spared := minf(saturation, used)
+	saturation -= spared
+	value = maxf(value - used + spared, minf(value, LEFT_ASLEEP))
+
+
 func _faint(why: String) -> void:
+	_go_dark(_wake, why)
+
+
+# The game stands still until it is bright again.
+func _go_dark(in_the_dark: Callable, message: String) -> void:
 	fainting = true
 	get_tree().paused = true
 	main.inventory_screen.close()
@@ -102,10 +135,10 @@ func _faint(why: String) -> void:
 	black.show()
 	var tween := create_tween()
 	tween.tween_property(black, "modulate:a", 1.0, FADE_TIME)
-	tween.tween_callback(_wake)
+	tween.tween_callback(in_the_dark)
 	tween.tween_interval(DARK_TIME)
 	tween.tween_property(black, "modulate:a", 0.0, FADE_TIME)
-	tween.tween_callback(_stand_up.bind(why))
+	tween.tween_callback(_stand_up.bind(message))
 
 
 func _wake() -> void:

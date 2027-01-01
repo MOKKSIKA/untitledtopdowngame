@@ -2,7 +2,7 @@
 extends TileMapLayer
 ## Paint ground on this layer with any tile of a type; the matching edges are drawn automatically.
 ## Types overlap in tile set order: wet sand, water, soil, sand, rock, grass, and within a file left to right, top to bottom,
-## except that dry sand always lies over its wet kind, and dug soil below all other soil.
+## except that dry sand always lies over its wet kind, dug soil below all other soil, and farmland right above it.
 
 const WATER_SURFACE := preload("res://world/water_surface.tres")
 const WATER_SOURCE := 0
@@ -14,6 +14,7 @@ const SWAPPED := {
 	34: 35, 35: 34, 36: 37, 37: 36,
 	80: 8, 81: 9, 82: 10, 83: 11, 84: 12, 85: 13, 86: 14,
 	8: 80, 9: 81, 10: 82, 11: 83, 12: 84, 13: 85, 14: 86,
+	96: 24, 97: 25, 24: 96, 25: 97,  # farmland, on numbers that no soil has
 }
 const SURFACE := 4  # layer of the animated water surface: above the depths, below all other land
 

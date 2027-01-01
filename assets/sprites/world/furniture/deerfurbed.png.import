@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cw5l2qslxy3g8"
-path="res://.godot/imported/flaxcloth.png-17d7bc7bd9e8bc66ee6b41434d9a9e15.ctex"
+uid="uid://wai11gitkd28"
+path="res://.godot/imported/deerfurbed.png-4bb41d8a3c4b93e3a66a330591bce7b4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/items/tools/flaxcloth.png"
-dest_files=["res://.godot/imported/flaxcloth.png-17d7bc7bd9e8bc66ee6b41434d9a9e15.ctex"]
+source_file="res://assets/sprites/world/furniture/deerfurbed.png"
+dest_files=["res://.godot/imported/deerfurbed.png-4bb41d8a3c4b93e3a66a330591bce7b4.ctex"]
 
 [params]
 

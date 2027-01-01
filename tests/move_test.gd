@@ -63,7 +63,12 @@ func _initialize() -> void:
 
 	# A workbench.
 	main.player.position = _middle(here)
-	var bench = main.crates.place(main.crates.snap(_middle(here + Vector2i(-2, 1))), "crucible")
+	for animal in main.animals.get_children():
+		main.animals.remove_child(animal)
+		animal.remove()
+	for part in main.animals.herds:
+		main.animals.herds[part] = []
+	var bench = main.crates.place(main.crates.snap(_middle(here + Vector2i(-2, 1)), "crucible"), "crucible")
 	bench.inventory.add("malachite")
 	await _aim(here + Vector2i(-2, 1))
 	await _click(MOUSE_BUTTON_RIGHT)
@@ -76,7 +81,7 @@ func _initialize() -> void:
 	await _click(MOUSE_BUTTON_RIGHT)
 	await _aim(here + Vector2i(-3, 1))
 	await _click(MOUSE_BUTTON_LEFT)
-	_check("and moved by a single tile, with what is in it", bench.position == main.crates.snap(_middle(here + Vector2i(-3, 1))) and bench.inventory.count("malachite") == 1)
+	_check("and moved by a single tile, with what is in it", bench.position == main.crates.snap(_middle(here + Vector2i(-3, 1)), "crucible") and bench.inventory.count("malachite") == 1)
 	_check("the old place is free", main.terrain.is_free(here + Vector2i(-1, 1)) and not main.terrain.is_free(here + Vector2i(-3, 1)))
 	await _aim(here + Vector2i(3, 3))
 	await _click(MOUSE_BUTTON_RIGHT)

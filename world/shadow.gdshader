@@ -1,4 +1,5 @@
 shader_type canvas_item;
+render_mode unshaded; // the ground it repaints already has the color of the night
 // Darkens the ground under a shadow: towards red on warm colors, towards blue on cold ones.
 // It repaints the ground instead of covering it, so overlapping shadows do not get darker.
 

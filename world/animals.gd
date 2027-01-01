@@ -124,7 +124,7 @@ func ground_at(tile: Vector2i) -> Vector3i:
 func can_go(tile: Vector2i, depth: int) -> bool:
 	if main.terrain.is_free(tile):
 		return true
-	return depth >= 0 and main.terrain.shown.has(Vector2i((Vector2(tile) / main.terrain.Generator.CHUNK).floor())) and main.terrain.natural_code(main.terrain.inside(tile)).x <= depth
+	return depth >= 0 and main.terrain.shown.has(Vector2i((Vector2(tile) / main.terrain.Generator.CHUNK).floor())) and main.terrain._code_at(main.terrain.inside(tile)).x <= depth
 
 
 ## Whether it is the turn of an animal to look for a way.
@@ -232,7 +232,7 @@ func at(point: Vector2) -> Animal:
 	var has_leash: bool = main.inventory_screen.selected_item() == main.ropes.LEASH
 	for animal: Animal in get_children():
 		if (animal.data.has("meat") or animal.leashed or has_leash) and animal.id not in hunted and animal.rect().has_point(point) and animal.place.distance_to(main.player.position) < REACH:
-			if best == null or animal.place.y > best.place.y:
+			if main.terrain.Objects.is_picked(animal.place.y, best.place.y if best else INF, main.player.position.y):
 				best = animal
 	return best
 

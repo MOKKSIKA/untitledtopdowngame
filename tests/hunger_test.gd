@@ -30,13 +30,22 @@ func _initialize() -> void:
 	for food in main.hunger.FOOD:
 		main.inventory.slots.fill(null)
 		main.inventory.add(food, 2)
-		main.hunger.value = 50.0
+		main.hunger.value = 30.0
 		await _right_click()
 		_check("a drunk bucket is kept", food != "milk bucket" or main.inventory.count("copper bucket") == 1)
-		_check("eats one " + food, main.inventory.count(food) == 1 and absf(main.hunger.value - 50.0 - main.hunger.FOOD[food]) < 0.1)
+		_check("eats one " + food, main.inventory.count(food) == 1 and absf(main.hunger.value - 30.0 - main.hunger.FOOD[food]) < 0.1)
+	_hold_steak()
 	main.hunger.value = 95.0
 	await _right_click()
-	_check("not hungry: nothing is wasted", main.inventory.count("cooked steak") == 1 and main.inventory_screen.hint.text == "Not hungry")
+	var extra: float = main.inventory_screen.saturation_bar.value
+	_check("what is too much becomes saturation", main.inventory.count("cooked steak") == 1 and main.hunger.value == 100.0 and absf(extra - 20.0) < 0.1)
+	await _right_click()
+	_check("with saturation she cannot eat", main.inventory.count("cooked steak") == 1 and main.inventory_screen.hint.text == "Too full to eat")
+	main.hunger.saturation = 2.0
+	main.hunger._process(12.0)
+	_check("saturation is used up first", main.hunger.value == 100.0 and absf(main.hunger.saturation - 1.0) < 0.01)
+	main.hunger._process(24.0)
+	_check("then hunger, without a gap", main.hunger.saturation == 0.0 and absf(main.hunger.value - 99.0) < 0.01)
 	main.hunger.value = 50.0
 	main.inventory_screen.screen.show()
 	main.inventory_screen._refresh()
@@ -47,18 +56,22 @@ func _initialize() -> void:
 	main.inventory.add("stone")
 	await _right_click()
 	_check("stones are not food", main.inventory.count("stone") == 1 and main.hunger.value <= 50.0)
-	var bush := _find_bush()
 	main.inventory.slots.fill(null)
 	main.inventory.add("rye")
+	await _right_click()
+	_check("nor is rye", main.inventory.count("rye") == 1)
+	var bush := _find_bush()
+	main.inventory.slots.fill(null)
+	main.inventory.add("steak")
 	main.player.position = Vector2(bush) * 16 + Vector2(8, 22)
 	main.terrain.load_now()
 	await _frames(40)
 	main.breaker.aim = main.get_canvas_transform() * (Vector2(bush) * 16 + Vector2(8, 5))
 	await _frames(3)
 	await _right_click()
-	_check("a full bush is picked first", main.inventory.count("rye") == 1 and main.inventory.slots[1] != null)
+	_check("a full bush is picked first", main.inventory.count("steak") == 1 and main.inventory.slots[1] != null)
 	await _right_click()
-	_check("at an empty bush she eats", main.inventory.count("rye") == 0)
+	_check("at an empty bush she eats", main.inventory.count("steak") == 0)
 
 	# Warnings, each of them once.
 	main.hunger.value = 25.01
@@ -100,7 +113,7 @@ func _initialize() -> void:
 	_check("not while she is hungry", absf(main.hunger.health - 60.0) < 0.1)
 	main.inventory.slots[0] = ["cooked steak", 1]
 	main.hunger.eat()
-	_check("food heals too", absf(main.hunger.health - 80.0) < 0.1)
+	_check("food heals too", absf(main.hunger.health - 72.5) < 0.1)
 	main.inventory.slots.fill(null)
 	main.inventory.add("stone", 7)
 	var house: Vector2i = Vector2i((start / 16).floor()) + Vector2i(60, 0)
@@ -137,13 +150,18 @@ func _initialize() -> void:
 	_check("and can walk", not main.player.test_move(main.player.transform, Vector2.ZERO, null, 0.08, true))
 
 	# Saving.
+	main.hunger.value = 100.0
+	main.hunger.saturation = 20.0
+	await _play()
+	_check("saturation is saved", absf(main.hunger.saturation - 20.0) < 1.0)
+	main.hunger.saturation = 0.0
 	main.hunger.value = 33.0
 	await _play()
 	_check("hunger is saved", absf(main.hunger.value - 33.0) < 1.0)
 	for broken in ['"x"', '-5000', '900']:
 		change_scene_to_file("res://menu/main_menu.tscn")
 		await _frames(3)
-		_write('{"name":"A","seed":1,"hunger":%s,"health":%s,"home":%s}' % [broken, broken, broken])
+		_write('{"name":"A","seed":1,"hunger":%s,"saturation":%s,"health":%s,"home":%s}' % [broken, broken, broken, broken])
 		change_scene_to_file("res://main.tscn")
 		await _frames(1)
 		main = current_scene
@@ -185,6 +203,11 @@ func _play() -> void:
 	change_scene_to_file("res://main.tscn")
 	await _frames(4)
 	main = current_scene
+
+
+func _hold_steak() -> void:
+	main.inventory.slots.fill(null)
+	main.inventory.add("cooked steak", 2)
 
 
 func _right_click() -> void:

@@ -75,7 +75,7 @@ func _initialize() -> void:
 
 	await _walk("move_left")
 	await _press_escape()
-	last_position = _player().position
+	last_position = _player().position.posmod(current_scene.terrain.Generator.SIZE * current_scene.terrain.TILE)  # saved like that, and her random start can be at the edge
 	print("failed: ", failed)
 	if "close" in OS.get_cmdline_user_args():
 		root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
@@ -88,7 +88,10 @@ func _initialize() -> void:
 
 func _finalize() -> void:
 	var saved: Array = JSON.parse_string(FileAccess.get_file_as_string(b)).get("position", [0, 0])
-	_check("position is saved on the way out", Vector2(saved[0], saved[1]).is_equal_approx(last_position))
+	var is_same := Vector2(saved[0], saved[1]).is_equal_approx(last_position)
+	_check("position is saved on the way out", is_same)
+	if not is_same:
+		print("saved ", saved, " instead of ", last_position)  # failed once in about 100 runs, for a reason not found
 	for file in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)

@@ -6,15 +6,16 @@ extends Node2D
 const PRIMITIVE := "primitive blueprint sheet"
 const BLUEPRINT := "blueprint"
 const BLUEPRINTS := {  # item -> groups it can build. The primitive one is used up.
-	PRIMITIVE: ["Workbenches", "Huts"],
-	BLUEPRINT: ["Workbenches", "Stone houses", "White houses", "Fences", "Huts"],
+	PRIMITIVE: ["Workbenches", "Huts", "Furniture"],
+	BLUEPRINT: ["Workbenches", "Stone houses", "White houses", "Fences", "Huts", "Furniture"],
 }
 const GROUPS := {
-	"Workbenches": ["crafting table", "campfire", "crucible", "mold", "loom"],
+	"Workbenches": ["crafting table", "campfire", "crucible", "mold", "loom", "mill", "pottery table", "kiln"],
 	"Stone houses": ["small stone house", "tall stone house", "timber stone house", "large stone house"],
 	"White houses": ["small white house", "tall white house", "timber white house", "large white house"],
 	"Fences": ["fence", "gate"],
 	"Huts": ["yurt", "mud hut"],
+	"Furniture": ["deer fur bed"],
 }
 const COSTS := {
 	"fence": {"wood": 2},
@@ -24,6 +25,10 @@ const COSTS := {
 	"crucible": {"clay": 20},
 	"mold": {"clay": 6},
 	"loom": {"wood": 10, "rope": 1},
+	"mill": {"stone": 10, "wood": 2},
+	"pottery table": {"wood": 10, "stone": 4},
+	"kiln": {"brick": 10, "bronze ingot": 2},
+	"deer fur bed": {"wood": 10, "hide": 3},
 	"small stone house": {"wood": 20, "stone": 20},
 	"tall stone house": {"wood": 20, "stone": 35},
 	"timber stone house": {"wood": 35, "stone": 20},
@@ -116,7 +121,7 @@ func _process(_delta: float) -> void:
 	if item != last and not is_blueprint:
 		main.inventory_screen.say("Click to put it down")
 	if house(build) < 0:
-		var foot: Vector2 = main.crates.snap(point)
+		var foot: Vector2 = main.crates.snap(point, build)
 		fits = has_room(build, foot)
 		picture.region_enabled = false
 		main.crates.Crate.show_picture(picture, build)

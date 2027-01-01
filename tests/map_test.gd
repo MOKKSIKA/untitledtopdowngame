@@ -19,7 +19,7 @@ func _initialize() -> void:
 	await _looked()
 	var start := _seen()
 	_check("what is around her is known from the start", start > 12000 and start < 13500)
-	main.inventory.add("flax paper", 3)
+	main.inventory.add("linen", 2)
 	main.inventory.add("rope")
 	_check("a map can be crafted", main.inventory.craft("map") and main.inventory.count("map") == 1 and main.inventory.count("rope") == 0)
 	var from: Vector2 = main.player.position

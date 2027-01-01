@@ -1,12 +1,13 @@
 extends CanvasLayer
-## Lists what can be made at a crafting stump, more at a crafting table, of metal at an anvil, or of wool and flax at a loom.
+## Lists what can be made at a crafting stump, more at a crafting table, of metal at an anvil, cloth and clothes at a loom, flour at a mill, or jugs at a pottery table.
 ## Making something takes a while and is paid when it is ordered. It goes on while she is away, and then lies next to the workbench.
 
 const Inventory := preload("res://inventory/inventory.gd")
 const REACH := 60.0  # pixels, closes when the player walks further away. Closer than this, what is made goes into her bag
+const TALLEST := 700.0  # the list scrolls when it is longer. Not a whole number of rows, so it shows that there are more
 
 var place := Vector2.ZERO
-var station := ""  # where she crafts: "stump", "crafting table", "stone anvil" or "loom"
+var station := ""  # where she crafts: "stump", "crafting table", "stone anvil", "loom" or one of Inventory.ONLY_AT
 var bench = null  # the workbench, or the tile of a stump
 var jobs := {}  # such a bench -> [item, how many are left, clock time when the current one was begun]
 var group: String = Inventory.RECIPE_GROUPS.keys()[0]
@@ -16,6 +17,10 @@ var group: String = Inventory.RECIPE_GROUPS.keys()[0]
 @onready var main := get_parent()
 
 
+func _ready() -> void:
+	list.minimum_size_changed.connect(func(): %Scroll.custom_minimum_size.y = minf(list.get_combined_minimum_size().y, TALLEST))
+
+
 func open(at: Vector2, where := "stump", key = null) -> void:
 	place = at
 	station = where
@@ -23,6 +28,7 @@ func open(at: Vector2, where := "stump", key = null) -> void:
 	%Title.text = "Crafting Stump" if station == "stump" else station.capitalize()
 	show()
 	_refresh()
+	%Scroll.scroll_vertical = 0
 
 
 func _process(_delta: float) -> void:
@@ -70,7 +76,7 @@ func cancel(key: Variant, at: Vector2) -> void:
 		return
 	var job: Array = jobs[key]
 	jobs.erase(key)
-	var cost := Inventory.recipe(job[0], _station(key))
+	var cost: Dictionary = Inventory.RECIPES[job[0]]
 	for part in cost:
 		var amount: int = cost[part] * job[1]
 		while amount > 0:
@@ -97,6 +103,8 @@ func load_data(data: Variant) -> void:
 
 
 func load_job(key: Variant, job: Variant) -> void:
+	if job is Array and job.size() == 3:
+		job[0] = Inventory.RENAMED.get(job[0], job[0])
 	if job is Array and job.size() == 3 and job[0] is String and Inventory.RECIPES.has(job[0]) and job[1] is float and job[1] >= 1 and job[2] is float:
 		jobs[key] = [job[0], int(job[1]), minf(job[2], main.terrain.clock)]
 
@@ -105,6 +113,12 @@ func load_job(key: Variant, job: Variant) -> void:
 func _input(event: InputEvent) -> void:
 	if visible and (event.is_action_pressed("inventory") or event.is_action_pressed("ui_cancel")):
 		hide()
+		get_viewport().set_input_as_handled()
+
+
+# At the end of the list the wheel would change the slot of the hotbar.
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		get_viewport().set_input_as_handled()
 
 
@@ -136,12 +150,15 @@ func _refresh() -> void:
 	for item in Inventory.RECIPES:
 		var row := list.get_node(item)
 		row.visible = item in Inventory.RECIPE_GROUPS[group] and _is_made_here(item)
-		var cost := Inventory.recipe(item, station)
+		var cost: Dictionary = Inventory.RECIPES[item]
 		row.get_node("Middle/Cost").text = main.inventory.describe(cost)
+		var tool: String = Inventory.STUMP_TOOLS.get(item, "") if station == "stump" else ""
+		if tool:
+			row.get_node("Middle/Cost").text += ",  %s (you keep it)" % main.inventory.describe({tool: 1})
 		var ordered: int = jobs[bench][1] if item == making else 0
 		var make: Button = row.get_node("Make")
 		make.text = "Craft (%d)" % ordered if ordered else "Craft"
-		make.disabled = making not in ["", item] or not main.inventory.can_pay(cost)
+		make.disabled = making not in ["", item] or not main.inventory.can_pay(cost) or (tool and main.inventory.count(tool) == 0)
 		_bar(item).modulate.a = 1.0 if ordered else 0.0  # hidden ones keep their place
 
 
@@ -150,7 +167,9 @@ func _is_made_here(item: String) -> bool:
 		return item in Inventory.STUMP_RECIPES
 	if station == "loom":
 		return item in Inventory.LOOM_RECIPES
-	return item != "cloth" and (item in Inventory.ANVIL_RECIPES) == (station == "stone anvil")
+	if Inventory.ONLY_AT.has(station):
+		return item in Inventory.ONLY_AT[station]
+	return item not in Inventory.LOOM_ONLY and not Inventory.ONLY_AT.values().any(func(items): return item in items) and (item in Inventory.ANVIL_RECIPES) == (station == "stone anvil")
 
 
 func _bar(item: String) -> ProgressBar:
@@ -160,6 +179,7 @@ func _bar(item: String) -> ProgressBar:
 func _on_tab(title: String) -> void:
 	group = title
 	_refresh()
+	%Scroll.scroll_vertical = 0
 
 
 func _new_row(item: String) -> Control:
@@ -206,5 +226,5 @@ func _on_make(item: String) -> void:
 		jobs[bench] = [item, 0, main.terrain.clock]
 		_bar(item).value = 0.0
 	jobs[bench][1] += 1
-	main.inventory.pay(Inventory.recipe(item, station))
+	main.inventory.pay(Inventory.RECIPES[item])
 	_refresh()

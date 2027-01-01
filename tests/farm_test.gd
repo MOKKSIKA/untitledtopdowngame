@@ -30,7 +30,7 @@ func _initialize() -> void:
 	await _aim(plot)
 	_check("not twice", main.breaker.target.is_empty())
 	_check("it sounds like soil", land.step_sound_at(_middle(plot)) == "soil")
-	land.dug[here + Vector2i(-1, 1)] = true
+	land.dug[here + Vector2i(-1, 1)] = land.clock + 9999
 	await _aim(here + Vector2i(-1, 1))
 	_check("not in a hole", main.breaker.target.is_empty())
 
@@ -148,8 +148,14 @@ func _clear() -> void:
 			main.terrain.shown[spot / 32].get_node("Objects").erase_cell(spot % 32)
 
 
+# Dry is 0, wet is 1, as the one drawn on top where the upper left corner of the tile is, see SHAPES in ground.gd.
 func _drawn(tile: Vector2i) -> Vector2i:
-	return main.terrain.shown[tile / 32].get_node("Fields").get_cell_atlas_coords(tile % 32)
+	var found := Vector2i(-1, -1)
+	for layer in main.terrain.shown[tile / 32].get_node("Ground").get_children().slice(0, 9):
+		var atlas: Vector2i = layer.get_cell_atlas_coords(tile % 32)
+		if layer.get_cell_source_id(tile % 32) == 6 and main.terrain.Ground.SHAPES.find(atlas % 4) & 8:
+			found = Vector2i(atlas.x / 4, 0)
+	return found
 
 
 func _aim(tile: Vector2i, slot := 0) -> void:

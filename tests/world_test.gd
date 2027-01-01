@@ -57,6 +57,22 @@ func _initialize() -> void:
 	_check("same seed, same chunk", a.build_chunk(Vector2i(20, 30)) == b.build_chunk(Vector2i(20, 30)))
 	var on_land := a.find_spawn() / Generator.CHUNK
 	_check("other seed, other chunk", a.build_chunk(on_land) != Generator.new(8).build_chunk(on_land))
+	var rocks := 0
+	var covered := 0
+	for y in range(1, 250):
+		for x in range(0, 250):
+			var spot := on_land * Generator.CHUNK + Vector2i(x - 125, y - 125)
+			spot = Vector2i(posmod(spot.x, Generator.SIZE), posmod(spot.y, Generator.SIZE))
+			if a.get_object(spot.x, spot.y, a.get_tile(spot.x, spot.y)).x in Generator.BIG:
+				rocks += 1
+				for part in [Vector2i(1, 0), Vector2i(0, -1), Vector2i(1, -1)]:
+					var other := Vector2i(posmod(spot.x + part.x, Generator.SIZE), posmod(spot.y + part.y, Generator.SIZE))
+					covered += int(a.get_object(other.x, other.y, a.get_tile(other.x, other.y)).x >= 0)
+	_check("%d big rocks have their 2x2 tiles for themselves, %d do not" % [rocks, covered], rocks > 10 and covered == 0)
+	var start := Time.get_ticks_usec()
+	for i in 8:
+		a.build_chunk(on_land + Vector2i(i, 0))
+	print("one chunk, ms: ", (Time.get_ticks_usec() - start) / 8000.0)
 	_check("chunks match the world tile by tile, also over its edge", _matches(a, Vector2i(0, 0)) and _matches(a, Vector2i(63, 63)) and _matches(a, on_land))
 	_check("no jump at the edge of the world", _edge_is_smooth(a))
 	_test_rivers(a)

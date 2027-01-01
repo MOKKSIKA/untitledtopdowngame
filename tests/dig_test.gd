@@ -82,7 +82,7 @@ func _initialize() -> void:
 
 	for y in 45:
 		for x in 45:
-			main.terrain.dug[corner + Vector2i(x, y)] = true
+			main.terrain.dug[corner + Vector2i(x, y)] = main.terrain.clock + 9999
 	main.player.position += Vector2(3000, 0)
 	main.terrain.load_now()
 	main.player.position -= Vector2(3000, 0)
